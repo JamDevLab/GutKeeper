@@ -355,7 +355,8 @@ button.kpi:disabled { opacity: 1; cursor: default; }
 .note-chips .chip.pen svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .searchbox { position: relative; }
 .searchbox .optsearch { padding-right: 92px; }
-.aftersel { position: absolute; right: 6px; top: 6px; height: 34px; border: 0; border-radius: 8px; background: var(--opt); padding: 0 6px; font-size: 14px; font-weight: 600; color: inherit; }
+.aftersel { position: absolute; right: 6px; top: 6px; height: 34px; border-radius: 8px; background: var(--opt); padding: 0 6px 0 10px; font-size: 14px; font-weight: 600; display: inline-flex; align-items: center; gap: 2px; }
+.aftersel svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
 .aftersel:focus { outline: 2px solid var(--acc); }
 .kindchips .chip.lens { padding: 7px 10px; display: grid; place-items: center; color: var(--mute); }
 .kindchips .chip.lens.on { color: var(--acc-ink); }

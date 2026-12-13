@@ -156,10 +156,18 @@ function foodSearch(kind) { // Suche nach Essen; bei „Beides“ zusätzlich di
   const input = el('input', { type: 'search', class: 'optsearch', placeholder: t('Essen suchen …'), 'aria-label': t('Essen suchen'), autocomplete: 'off', enterkeyhint: 'search', value: S.histQ });
   input.addEventListener('input', () => { S.histQ = input.value; renderHist(true); });
   if (kind !== 'both') return input;
-  // Zeitfenster als kleine Auswahl rechts im Suchfeld (spart eine eigene Zeile)
-  const sel = el('select', { class: 'aftersel', 'aria-label': t('Dazu Stuhlgänge in den Stunden danach:') },
-    AFTER.map((h) => el('option', { value: String(h), ...(afterH() === h ? { selected: '' } : {}) }, t('+{n} h', { n: h }))));
-  sel.addEventListener('change', () => { DEV.set('histAfter', Number(sel.value)); renderHist(true); });
+  // Zeitfenster als kleiner Knopf rechts im Suchfeld; die Wahl im eigenen Fenster statt im Android-Auswahlmenü des <select>
+  const sel = el('button', { type: 'button', class: 'aftersel', 'aria-label': t('Dazu Stuhlgänge in den Stunden danach:') + ' ' + t('{n} Std danach', { n: afterH() }), 'aria-haspopup': 'dialog' }, t('+{n} h', { n: afterH() }));
+  sel.insertAdjacentHTML('beforeend', ICON.down);
+  sel.addEventListener('click', () => {
+    let ov = null;
+    const chips = el('div', { class: 'chips' }, AFTER.map((h) => {
+      const b = el('button', { type: 'button', class: 'chip' + (afterH() === h ? ' on' : '') }, t('{n} Std', { n: h }));
+      b.addEventListener('click', () => { DEV.set('histAfter', h); ov.remove(); renderHist(); });
+      return b;
+    }));
+    ov = pickSheet(t('Stuhlgänge danach'), chips);
+  });
   return el('div', { class: 'searchbox' }, input, sel);
 }
 function pickSheet(title, body) { // Fenster von unten für Zeitraum und Anzeige; Änderungen gelten sofort, „Fertig“ schließt nur
