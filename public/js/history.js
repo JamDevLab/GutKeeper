@@ -158,7 +158,11 @@ function foodSearch() { // Suche nach Essen; bei „Beides“ zusätzlich die St
 function kindRow() { // Anzeige: nur Stuhl, beides oder nur Essen; dahinter die Lupe, die die Essen-Suche aufklappt
   const row = el('div', { class: 'chips kindchips' }, [['stool', t('Stuhl')], ['both', t('Beides')], ['food', t('Essen')]].map(([v, label]) => {
     const b = el('button', { type: 'button', class: 'chip' + (S.histKind === v ? ' on' : '') }, label);
-    b.addEventListener('click', () => { S.histKind = v; DEV.set('histKind', v); renderHist(); });
+    b.addEventListener('click', () => {
+      S.histKind = v; DEV.set('histKind', v);
+      if (v === 'stool') { S.histSearch = false; S.histQ = ''; } // die Suche gilt dem Essen: bei „Stuhl“ zuklappen statt still ignorieren
+      renderHist();
+    });
     return b;
   }));
   if (S.histWarn) return row;
