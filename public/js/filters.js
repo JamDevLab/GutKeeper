@@ -35,6 +35,15 @@ export const inRange = () => {
   return viewEntries().filter((e) => e.date >= from && e.date <= to);
 };
 
+// Essen-Suche im Verlauf: Groß-/Kleinschreibung und Akzente egal („kase“ findet „Käse“)
+const fold = (s) => String(s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+export const foodMatch = (f, q) => fold(f.text).includes(fold(q));
+// Stuhl-Einträge bis zu hours Stunden nach einem der Essen, damit man mögliche Auswirkungen sieht
+export function stoolsAfter(list, foods, hours = 48) {
+  const ts = (x) => new Date(`${x.date}T${x.time}`).getTime(), times = foods.map(ts);
+  return list.filter((e) => { const x = ts(e); return times.some((f) => x >= f && x - f <= hours * 36e5); });
+}
+
 export function buildFilters(rerender) {
   const chips = el('div', { class: 'chips' }, MODES.map(([m, label]) => {
     const b = el('button', { class: 'chip' + (flt.mode === m ? ' on' : '') }, label);

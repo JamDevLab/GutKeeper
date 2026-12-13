@@ -18,6 +18,7 @@ export const S = {
   dataOpen: DEV.get('dataOpen', {}), optPage: 'home', importMode: 'merge', // welche Bereiche aufgeklappt sind / welche Unterseite im Tab „Optionen“ offen ist
   capMode: 'stool', histKind: ['stool', 'both', 'food'].includes(DEV.get('histKind', 'stool')) ? DEV.get('histKind', 'stool') : 'stool',
   statOpen: false, // Statistik: Einzelwerte unter „Auffälligkeiten“ aufgeklappt (nur diese Sitzung)
+  histQ: '', // Essen-Suche im Verlauf, nur für diese Sitzung
   histWarn: false, // Verlauf nur mit Auffälligkeiten (Blut, Schleim, Farbe rot/schwarz), nur für diese Sitzung
   keepOverride: LS.get('keep', null), // eigene Wahl „wie weit zurück speichern“ (null = Standard vom Server)
   usageCache: 0, syncing: false, syncAgain: false, syncTimer: null, online: false,

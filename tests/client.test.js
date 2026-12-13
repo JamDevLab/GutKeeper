@@ -246,3 +246,17 @@ test('Import: reservierte IDs (__proto__ usw.) werden nicht als ID übernommen',
   assert.ok([...p.entries, ...p.foods].every((o) => o.id === null), 'bekommen neue IDs');
   assert.equal(p.counts.hasIds, false);
 });
+
+test('Essen-Suche im Verlauf: Treffer ohne Rücksicht auf Groß-/Kleinschreibung und Akzente, Stuhlgänge bis 48 Std danach', async () => {
+  const head = `const t = (s) => s, LOC = 'de-DE', LS = { get: (k, d) => d }, viewEntries = () => [], ICON = {}, el = () => null, pad = (n) => String(n).padStart(2, '0'),
+todayStr = () => '2026-01-10', ymd = (d) => d.toISOString().slice(0, 10), addDays = (d) => d, diffDays = () => 0;`;
+  const code = src('filters.js').split('\n').filter((l) => !l.startsWith('import ')).join('\n');
+  const { foodMatch, stoolsAfter } = await load(`${head}\n${code}`);
+  assert.ok(foodMatch({ text: 'Käsebrot mit Gurke' }, 'kase'));
+  assert.ok(foodMatch({ text: 'Café au lait' }, ' CAFE '));
+  assert.ok(!foodMatch({ text: 'Apfel' }, 'kase'));
+  const e = (date, time) => ({ date, time });
+  const list = [e('2026-01-01', '07:00'), e('2026-01-01', '13:00'), e('2026-01-03', '11:00'), e('2026-01-03', '13:00')];
+  assert.deepEqual(stoolsAfter(list, [e('2026-01-01', '12:00')]), [list[1], list[2]]);
+  assert.deepEqual(stoolsAfter(list, []), []);
+});

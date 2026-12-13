@@ -3,7 +3,7 @@ import { LOC, t } from './i18n.js';
 import { describeEntry, mealLabel } from './constants.js';
 import { openDetail } from './detail.js';
 import { openSheet } from './edit.js';
-import { buildFilters, flt, getRange, inRange, isWarn, saveFlt } from './filters.js';
+import { buildFilters, flt, foodMatch, getRange, inRange, isWarn, saveFlt, stoolsAfter } from './filters.js';
 import { S } from './state.js';
 import { ensureRemote, remoteNeed, remoteNote } from './remote.js';
 import { openFoodSheet } from './food.js';
@@ -150,6 +150,11 @@ export function foodRowEl(f) {
   markNew(wrap, f.id);
   return wrap;
 }
+function foodSearch() { // Suche nach Essen; bei „Beides“ zusätzlich die Stuhlgänge der 48 Stunden danach
+  const input = el('input', { type: 'search', class: 'optsearch', placeholder: t('Essen suchen …'), 'aria-label': t('Essen suchen'), autocomplete: 'off', enterkeyhint: 'search', value: S.histQ });
+  input.addEventListener('input', () => { S.histQ = input.value; renderHist(true); });
+  return input;
+}
 function kindRow() { // Anzeige: nur Stuhl, beides oder nur Essen
   return el('div', { class: 'chips kindchips' }, [['stool', t('Stuhl')], ['both', t('Beides')], ['food', t('Essen')]].map(([v, label]) => {
     const b = el('button', { type: 'button', class: 'chip' + (S.histKind === v ? ' on' : '') }, label);
@@ -216,7 +221,7 @@ export function yearOverview(list, y) {
   return body;
 }
 
-export const viewKey = () => JSON.stringify([flt.mode, flt.month, flt.year, flt.from, flt.to, S.yearMetric, S.foodOn ? S.histKind : '', !!S.histWarn]);
+export const viewKey = () => JSON.stringify([flt.mode, flt.month, flt.year, flt.from, flt.to, S.yearMetric, S.foodOn ? S.histKind : '', !!S.histWarn, S.histQ]);
 export function renderHist(partial = false) {
   const root = $('#vHist');
   const oldList = $('.list', root), key = viewKey();
@@ -229,8 +234,10 @@ export function renderHist(partial = false) {
   ensureRemote(need, again);
   const note = remoteNote(need, again);
   const kind = S.foodOn ? S.histKind : 'stool'; // was angezeigt wird: Stuhl, beides oder nur Essen
-  const list = inRange().filter((e) => !S.histWarn || isWarn(e)).sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
-  const foods = kind === 'stool' || S.histWarn ? [] : activeFoods().filter((f) => f.date >= range.from && f.date <= range.to);
+  const q = kind === 'stool' || S.histWarn ? '' : S.histQ.trim(); // Essen-Suche
+  let list = inRange().filter((e) => !S.histWarn || isWarn(e)).sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+  const foods = kind === 'stool' || S.histWarn ? [] : activeFoods().filter((f) => f.date >= range.from && f.date <= range.to && (!q || foodMatch(f, q)));
+  if (q && kind === 'both') list = stoolsAfter(list, foods);
   const cnt = (k) => list.filter((e) => e[k]).length;
   const stools = list.filter((e) => e.consistency > 0).length;
   const [blood, mucus, pain, luft] = [cnt('blood'), cnt('mucus'), cnt('pain'), cnt('luft')];
@@ -239,19 +246,20 @@ export function renderHist(partial = false) {
   const summary = kind === 'food' && !S.histWarn ? el('div', { class: 'summary' }, el('span', {}, nF(foods.length))) : el('div', { class: 'summary' },
     warnChip,
     el('span', {}, el('b', {}, stools.toLocaleString(LOC)), ' ' + (stools === 1 ? t('Stuhlgang') : t('Stuhlgänge'))),
-    S.histWarn ? null : el('span', {}, t('Ø') + ' ', el('b', {}, fmtN(stools / days)), ' ' + t('pro Tag')), // gefiltert ergibt ein Tagesschnitt keinen Sinn
+    S.histWarn || q ? null : el('span', {}, t('Ø') + ' ', el('b', {}, fmtN(stools / days)), ' ' + t('pro Tag')), // gefiltert ergibt ein Tagesschnitt keinen Sinn
     blood ? el('span', {}, el('b', {}, blood + '×'), ' ' + t('Blut')) : null,
     mucus ? el('span', {}, el('b', {}, mucus + '×'), ' ' + t('Schleim')) : null,
     pain ? el('span', {}, el('b', {}, pain + '×'), ' ' + t('Schmerzen')) : null,
     luft ? el('span', {}, el('b', {}, luft + '×'), ' ' + t('Luft')) : null,
-    kind === 'both' ? el('span', {}, nF(foods.length)) : null);
+    kind === 'both' ? el('span', {}, nF(foods.length)) : null,
+    q && kind === 'both' ? el('span', { class: 'qhint' }, t('Stuhlgänge bis 48 Std nach diesem Essen')) : null);
 
   let body, more = null;
-  if (flt.mode === 'year' && kind !== 'food') body = yearOverview(list, Number(flt.year));
+  if (flt.mode === 'year' && kind !== 'food' && !q) body = yearOverview(list, Number(flt.year));
   else {
     body = el('div', { class: 'list' });
     const all = [...(kind === 'food' ? [] : list).map((e) => ({ e, d: e.date, k: e.date + e.time })), ...foods.map((f) => ({ f, d: f.date, k: f.date + f.time }))].sort((a, b) => b.k.localeCompare(a.k));
-    if (!all.length) body.append(el('div', { class: 'empty' }, t('Keine Einträge in diesem Zeitraum.')));
+    if (!all.length) body.append(el('div', { class: 'empty' }, q ? t('Kein Essen mit „{q}“ in diesem Zeitraum.', { q }) : t('Keine Einträge in diesem Zeitraum.')));
     const byDay = new Map();
     for (const x of all) { if (!byDay.has(x.d)) byDay.set(x.d, []); byDay.get(x.d).push(x); }
     const dayList = [...byDay]; let idx = 0;
@@ -273,7 +281,7 @@ export function renderHist(partial = false) {
   if (note) body.append(note); // Hinweis zu älteren Einträgen steht am Ende der Seite, damit er nichts verdeckt
   body.dataset.key = key;
   const parts = [summary, body].filter(Boolean);
-  if (keep) root.append(...parts); else { const filters = buildFilters(renderHist); if (S.foodOn) filters.append(kindRow()); root.append(filters, ...parts); }
+  if (keep) root.append(...parts); else { const filters = buildFilters(renderHist); if (S.foodOn) filters.append(kindRow()); if (S.foodOn && kind !== 'stool' && !S.histWarn) filters.append(foodSearch()); root.append(filters, ...parts); }
   if (more) while (body.scrollHeight < prevScroll + body.clientHeight + 300 && more()); // Scrollposition nach Änderungen halten
   body.scrollTop = prevScroll;
 }
