@@ -441,6 +441,7 @@ export const T = {
   "Essen suchen …": "Search food …",
   "Essen suchen": "Search food",
   "Dazu Stuhlgänge in den Stunden danach:": "Plus bowel movements in the hours after:",
+  "{n} Std danach": "{n} h after",
   "Kein Essen mit „{q}“ in diesem Zeitraum.": "No food matching “{q}” in this period.",
   "Schließen": "Close",
   "Dieses Passwort wurde vor dem Update festgelegt und ist nicht gespeichert. Lege es unter „Passwort ändern“ neu fest, dann lässt es sich anzeigen.": "This password was set before the update and is not stored. Set it again under “Change password” to be able to show it.",

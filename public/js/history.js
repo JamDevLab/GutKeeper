@@ -156,12 +156,11 @@ function foodSearch(kind) { // Suche nach Essen; bei „Beides“ zusätzlich di
   const input = el('input', { type: 'search', class: 'optsearch', placeholder: t('Essen suchen …'), 'aria-label': t('Essen suchen'), autocomplete: 'off', enterkeyhint: 'search', value: S.histQ });
   input.addEventListener('input', () => { S.histQ = input.value; renderHist(true); });
   if (kind !== 'both') return input;
-  const chips = el('div', { class: 'chips' }, AFTER.map((h) => {
-      const b = el('button', { type: 'button', class: 'chip' + (afterH() === h ? ' on' : '') }, t('{n} Std', { n: h }));
-      b.addEventListener('click', () => { DEV.set('histAfter', h); renderHist(); });
-      return b;
-    }));
-  return el('div', { class: 'searchw' }, input, el('div', { class: 'afterlbl' }, t('Dazu Stuhlgänge in den Stunden danach:')), chips);
+  // Zeitfenster als kleine Auswahl in derselben Zeile (spart zwei Zeilen gegenüber Text + Chips)
+  const sel = el('select', { class: 'aftersel', 'aria-label': t('Dazu Stuhlgänge in den Stunden danach:') },
+    AFTER.map((h) => el('option', { value: String(h), ...(afterH() === h ? { selected: '' } : {}) }, t('{n} Std danach', { n: h }))));
+  sel.addEventListener('change', () => { DEV.set('histAfter', Number(sel.value)); renderHist(true); });
+  return el('div', { class: 'searchrow' }, input, sel);
 }
 function kindRow() { // Anzeige: nur Stuhl, beides oder nur Essen; dahinter die Lupe, die die Essen-Suche aufklappt
   const row = el('div', { class: 'chips kindchips' }, [['stool', t('Stuhl')], ['both', t('Beides')], ['food', t('Essen')]].map(([v, label]) => {

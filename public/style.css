@@ -372,8 +372,10 @@ button.kpi:disabled { opacity: 1; cursor: default; }
 .note-chips .chip.pen { padding: 6px 10px; display: grid; place-items: center; color: var(--mute); }
 .note-chips .chip.pen.on { color: var(--acc-ink); }
 .note-chips .chip.pen svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.searchw { display: grid; gap: 8px; }
-.searchw .afterlbl { color: var(--mute); font-size: 14px; margin: 2px 0 -2px; }
+.searchrow { display: flex; gap: 8px; }
+.searchrow .optsearch { flex: 1; min-width: 0; }
+.aftersel { flex: none; height: 46px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); padding: 0 10px; font-size: 15px; color: inherit; }
+.aftersel:focus { outline: 2px solid var(--acc); }
 .kindchips .chip.lens { padding: 7px 10px; display: grid; place-items: center; color: var(--mute); }
 .kindchips .chip.lens.on { color: var(--acc-ink); }
 .kindchips .chip.lens svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
