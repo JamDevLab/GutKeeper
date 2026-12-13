@@ -335,29 +335,10 @@ button.kpi:disabled { opacity: 1; cursor: default; }
 
 @media (max-width: 340px) { .dtbox .icon { display: none; } .pick.date { font-size: 12.5px; } }
 
-/* ---------- Jahresübersicht ---------- */
-.yearv { display: flex; flex-direction: column; gap: 10px; padding-top: 4px; }
-.ymetric { margin: 0 0 2px; }
-.hm { display: grid; grid-template-columns: 20px repeat(12, minmax(0, 1fr)); gap: 2px; }
-.hm .mh { font-size: 10px; color: var(--mute); text-align: center; padding-bottom: 2px; }
-.hm .dl { font-size: 9px; color: var(--mute); text-align: right; padding-right: 3px; line-height: 13px; }
-.hc { height: 13px; border-radius: 3px; background: var(--opt); padding: 0; min-width: 0; }
-.hc.x { visibility: hidden; }
-.hc.f { opacity: .35; }
-.hm-leg { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: 8px; font-size: 11px; color: var(--mute); }
-.hm-leg i { width: 12px; height: 12px; border-radius: 3px; display: block; }
-.mrow { display: grid; grid-template-columns: 32px 1fr 34px 66px 26px; gap: 8px; align-items: center; width: 100%; padding: 8px 0; border-top: 1px solid var(--line); text-align: left; }
-.mrow.f { opacity: .4; }
-.mrow:active { background: var(--opt); }
-.mn { font-weight: 650; font-size: 14px; }
-.mbar { height: 10px; border-radius: 5px; background: var(--opt); overflow: hidden; display: block; }
-.mbar i { display: block; height: 100%; border-radius: 5px; }
-.mc { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
-.ma { font-size: 12px; color: var(--mute); }
 .badge.sm { width: 24px; height: 24px; border-radius: 8px; font-size: 13px; }
 
 /* Kinder in scrollenden Spalten nie zusammendrücken */
-.yearv > *, .stats > *, #vData .list > * { flex: none; }
+.stats > *, #vData .list > * { flex: none; }
 
 /* ---------- Notizen ---------- */
 .saverow { display: flex; gap: 8px; flex: none; }
@@ -429,7 +410,7 @@ button.kpi:disabled { opacity: 1; cursor: default; }
 .remote-note { margin: 0 12px 6px; padding: 8px 12px; border-radius: 12px; font-size: 12.5px; background: color-mix(in srgb, var(--acc) 12%, var(--surface)); color: var(--ink); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; flex: none; }
 .stats > .remote-note { margin: 0; }
 .remote-note button { color: var(--acc); font-weight: 700; padding: 2px 0; }
-.list > .remote-note, .yearv > .remote-note { margin: 10px 0 0; }
+.list > .remote-note { margin: 10px 0 0; }
 .stor-bar { height: 8px; border-radius: 4px; background: var(--opt); overflow: hidden; margin-bottom: 6px; }
 .stor-bar i { display: block; height: 100%; background: var(--acc); border-radius: 4px; }
 .stor-b { margin-bottom: 12px; }
@@ -737,7 +718,7 @@ textarea.askin { height: auto; min-height: 96px; padding: 10px 14px; font: inher
   .nhead .nclose:hover, .bio-go:hover, .opt:not(.on):hover { background: color-mix(in srgb, var(--ink) 9%, var(--opt)); }
   .seg.sw .opt:not(.on):hover { box-shadow: inset 0 0 0 2px var(--mute); }
   .chip.on:hover, .save:hover, .sheet .btns .primary:hover, .sheet .btns .danger:hover, .lock-go:hover, .seg.pill .opt.on:hover { filter: brightness(1.1); }
-  .menurow:hover, .mrow:hover, .srow:hover { background: color-mix(in srgb, var(--ink) 5%, var(--surface)); }
+  .menurow:hover, .srow:hover { background: color-mix(in srgb, var(--ink) 5%, var(--surface)); }
   .toast button:hover { text-decoration: underline; }
 }
 /* Tastatur: Ein Zeileneintrag im Verlauf ist fokussierbar (Enter = öffnen, Entf = löschen), das Feld im Datumsfeld zeigt den Fokus am Rahmen */

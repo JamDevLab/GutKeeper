@@ -101,6 +101,8 @@ function demoFoods() {
     // nur sichtbare Elemente (die Ansichten der anderen Tabs liegen versteckt im Dokument)
     const visible = `const vis = (x) => x.offsetParent !== null;`;
     const chip = (text) => js(`(() => { ${visible} const b = [...document.querySelectorAll('button')].find((x) => vis(x) && (x.textContent.trim() === ${JSON.stringify(text)} || (x.classList.contains('menurow') && x.textContent.trim().startsWith(${JSON.stringify(text)})))); if (b) b.click(); return !!b; })()`).then(() => sleep(900));
+    // Verlauf: Zeitraum (0) und Anzeige (1) sind Pillen, die ein Auswahlfenster öffnen; die Wahl schließt es
+    const pill = (i, text) => js(`document.querySelectorAll('#vHist .fpill')[${i}].click()`).then(() => sleep(500)).then(() => chip(text));
     const scrollTo = (text) => js(`(() => { ${visible} const e = [...document.querySelectorAll('*')].find((x) => vis(x) && [...x.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim() === ${JSON.stringify(text)})); if (!e) return false; let p = e.parentElement; while (p && p.scrollHeight <= p.clientHeight + 1) p = p.parentElement; if (p) p.scrollTop += e.getBoundingClientRect().top - p.getBoundingClientRect().top - 12; return !!p; })()`).then(async (v) => { await sleep(600); return v; });
     const shot = async (name) => { const r = await cdp('Page.captureScreenshot', { format: 'png' }); const buf = Buffer.from(r.data, 'base64'); if (!EN) fs.writeFileSync(path.join(OUT, name), buf); // englisch: nur die Übersicht wird gespeichert
       console.log(name); return r.data; };
@@ -115,8 +117,7 @@ function demoFoods() {
     await open(true);
     const s = {};
     s.erfassen = await shot('erfassen.png');
-    await tab('hist'); await chip(L('30 Tage')); s.verlauf = await shot('verlauf.png');
-    await chip(L('Jahr')); await shot('jahresuebersicht.png');
+    await tab('hist'); await pill(0, L('30 Tage')); s.verlauf = await shot('verlauf.png');
     await tab('stat'); await chip(L('30 Tage')); s.statistik = await shot('statistik.png');
     console.log('scroll:', await scrollTo(L('Kalender'))); await shot('statistik-kalender.png');
     // Rückblick teilen: Dialog und das erzeugte Bild
@@ -144,7 +145,7 @@ function demoFoods() {
     await open(true);
     await js(`document.querySelector('#modeBtn').click()`); await sleep(900);
     s.essen = await shot('essen-erfassen.png');
-    await tab('hist'); await chip(L('30 Tage')); await chip(L('Beides')); s.essenVerlauf = await shot('essen-verlauf.png');
+    await tab('hist'); await pill(0, L('30 Tage')); await pill(1, L('Beides')); s.essenVerlauf = await shot('essen-verlauf.png');
     await js(`(() => { const r = [...document.querySelectorAll('.srow')].find((x) => x.offsetParent !== null && !x.classList.contains('food')); r.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); })()`); await sleep(1200);
     s.essenDetail = await shot('essen-detail.png');
 

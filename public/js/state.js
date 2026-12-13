@@ -31,7 +31,7 @@ export const S = {
   // Anmeldung
   config, auth: LS.get('auth', {}), sessionUnlocked: fresh, user: DEV.get('session', null), me: null, hiddenAt: 0, stayOnReturn: 0, sharing: 0, locked: false,
   // Oberfläche
-  tab: 'cap', capTouched: false, capDT: null, openRow: null, yearMetric: 'stool', calMonth: todayStr().slice(0, 7),
+  tab: 'cap', capTouched: false, capDT: null, openRow: null, calMonth: todayStr().slice(0, 7),
   dataMsg: '', lastCons: 4, toastTimer: null,
   // Ältere Einträge (vor dem Speicher-Zeitraum des Geräts), bei Bedarf live vom Server – nur im Arbeitsspeicher
   remote: {}, remoteMeta: {}, remoteBusy: {}, remoteAuto: LS.get('remote', true), serverInfo: null,

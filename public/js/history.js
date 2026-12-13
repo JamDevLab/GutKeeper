@@ -1,4 +1,4 @@
-// Ansicht „Verlauf“ inkl. Jahresübersicht
+// Ansicht „Verlauf“: die Einträge (Auswertungen stehen in der Statistik)
 import { LOC, t } from './i18n.js';
 import { describeEntry, mealLabel } from './constants.js';
 import { openDetail } from './detail.js';
@@ -9,7 +9,7 @@ import { ensureRemote, remoteNeed, remoteNote } from './remote.js';
 import { openFoodSheet } from './food.js';
 import { activeFoods, setDeleted, setFoodDeleted } from './store.js';
 import { toast } from './ui.js';
-import { $, ICON, LS, addDays, el, fmtD, fmtN, nF, pad, parseD, todayStr, ymd, DEV, openOverlay } from './util.js';
+import { $, ICON, addDays, el, fmtN, nF, parseD, todayStr, ymd, DEV, openOverlay } from './util.js';
 
 export function dayLabel(ds) {
   const today = todayStr();
@@ -219,65 +219,7 @@ function pillRow() { // eine Zeile: Zeitraum, Anzeige (Stuhl/Beides/Essen) und d
   return row;
 }
 
-export const METRICS = [['stool', t('Stuhlgang'), 'var(--acc)'], ['blood', t('Blut'), 'var(--blood)'], ['mucus', t('Schleim'), '#b58420'], ['luft', t('Luft'), '#4a7fb5'], ['pain', t('Schmerzen'), '#8a6bbf']];
-export const MONTHS = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'].map((m) => t(m));
-
-export function yearOverview(list, y) {
-  const body = el('div', { class: 'list yearv' });
-  const [, , base] = METRICS.find((m) => m[0] === S.yearMetric);
-  const val = (e) => (S.yearMetric === 'stool' ? (e.consistency > 0 ? 1 : 0) : e[S.yearMetric] ? 1 : 0);
-  const perDay = {}, perMonth = Array.from({ length: 12 }, () => ({ n: 0, cons: 0, stools: 0 }));
-  for (const e of list) {
-    const v = val(e), m = Number(e.date.slice(5, 7)) - 1;
-    if (v) { perDay[e.date] = (perDay[e.date] || 0) + v; perMonth[m].n += v; }
-    if (e.consistency > 0) { perMonth[m].cons += e.consistency; perMonth[m].stools++; }
-  }
-  const today = todayStr();
-  const chips = el('div', { class: 'chips ymetric' }, METRICS.map(([k, l]) => {
-    const b = el('button', { class: 'chip' + (S.yearMetric === k ? ' on' : '') }, l);
-    b.addEventListener('click', () => { S.yearMetric = k; renderHist(true); });
-    return b;
-  }));
-  // Heatmap: Monate als Spalten, Tage als Zeilen
-  const hm = el('div', { class: 'hm' }, el('div'), MONTHS.map((m) => el('div', { class: 'mh' }, m)));
-  for (let d = 1; d <= 31; d++) {
-    hm.append(el('div', { class: 'dl' }, d === 1 || d % 5 === 0 ? String(d) : ''));
-    for (let m = 1; m <= 12; m++) {
-      const dim = new Date(y, m, 0).getDate();
-      if (d > dim) { hm.append(el('div', { class: 'hc x' })); continue; }
-      const ds = `${y}-${pad(m)}-${pad(d)}`, n = perDay[ds] || 0;
-      const cell = el('button', { type: 'button', class: 'hc' + (ds > today ? ' f' : ''), 'aria-label': `${fmtD(ds)}: ${n}`,
-        style: n ? `background:color-mix(in srgb, ${base} ${n === 1 ? 45 : n === 2 ? 72 : 100}%, var(--opt))` : null });
-      cell.addEventListener('click', () => { flt.mode = 'range'; flt.from = ds; flt.to = ds; saveFlt(); renderHist(); });
-      hm.append(cell);
-    }
-  }
-  const total = perMonth.reduce((a, m) => a + m.n, 0);
-  body.append(chips,
-    el('div', { class: 'scard' }, el('h3', {}, t('Jahresübersicht') + ' ' + y, el('span', { class: 'sub-r' }, `${total}×`)), hm,
-      el('div', { class: 'hm-leg' }, t('weniger'), ...[0, 45, 72, 100].map((p) => el('i', { style: `background:color-mix(in srgb, ${base} ${p}%, var(--opt))` })), t('mehr'))));
-  // Monatsübersicht
-  const mx = Math.max(1, ...perMonth.map((m) => m.n));
-  const rows = el('div', { class: 'scard' }, el('h3', {}, t('Monate')));
-  perMonth.forEach((m, i) => {
-    const key = `${y}-${pad(i + 1)}`, future = key > today.slice(0, 7);
-    const dim = new Date(y, i + 1, 0).getDate();
-    const elapsed = key === today.slice(0, 7) ? Number(today.slice(8)) : dim;
-    const avg = m.stools ? Math.round(m.cons / m.stools) : 0;
-    const r = el('button', { type: 'button', class: 'mrow' + (future ? ' f' : '') },
-      el('span', { class: 'mn' }, MONTHS[i]),
-      el('span', { class: 'mbar' }, m.n ? el('i', { style: `width:${(m.n / mx) * 100}%;background:${base}` }) : null),
-      el('span', { class: 'mc' }, String(m.n)),
-      el('span', { class: 'ma' }, m.n && !future ? `${t('Ø')} ${fmtN(m.n / elapsed)}/${t('Tag')}` : ''),
-      S.yearMetric === 'stool' && avg ? el('span', { class: 'badge sm c' + avg }, String(avg)) : el('span'));
-    r.addEventListener('click', () => { flt.mode = 'month'; flt.month = key; saveFlt(); renderHist(); });
-    rows.append(r);
-  });
-  body.append(rows);
-  return body;
-}
-
-export const viewKey = () => JSON.stringify([flt.mode, flt.month, flt.year, flt.from, flt.to, S.yearMetric, S.foodOn ? S.histKind : '', !!S.histWarn, S.histQ, afterH()]);
+export const viewKey = () => JSON.stringify([flt.mode, flt.month, flt.year, flt.from, flt.to, S.foodOn ? S.histKind : '', !!S.histWarn, S.histQ, afterH()]);
 export function renderHist(partial = false) {
   const root = $('#vHist');
   const oldList = $('.list', root), key = viewKey();
@@ -309,34 +251,30 @@ export function renderHist(partial = false) {
     luft ? el('span', {}, el('b', {}, luft + '×'), ' ' + t('Luft')) : null,
     kind === 'both' ? el('span', {}, nF(foods.length)) : null);
 
-  let body, more = null;
-  if (flt.mode === 'year' && kind !== 'food' && !q) body = yearOverview(list, Number(flt.year));
-  else {
-    body = el('div', { class: 'list' });
-    const all = [...(kind === 'food' ? [] : list).map((e) => ({ e, d: e.date, k: e.date + e.time })), ...foods.map((f) => ({ f, d: f.date, k: f.date + f.time }))].sort((a, b) => b.k.localeCompare(a.k));
-    if (!all.length) body.append(el('div', { class: 'empty' }, q ? t('Kein Essen mit „{q}“ in diesem Zeitraum.', { q }) : t('Keine Einträge in diesem Zeitraum.')));
-    const byDay = new Map();
-    for (const x of all) { if (!byDay.has(x.d)) byDay.set(x.d, []); byDay.get(x.d).push(x); }
-    const dayList = [...byDay]; let idx = 0;
-    // Bei vielen Einträgen (Tausende) wird die Liste stückweise aufgebaut
-    more = (n = 120) => {
-      let c = 0;
-      while (idx < dayList.length && c < n) {
-        const [d, items] = dayList[idx++];
-        const nodes = [el('div', { class: 'day' }, el('span', {}, dayLabel(d)), el('span', {}, items.length + '×')),
-          el('div', { class: 'card' }, items.map((x) => (x.e ? rowEl(x.e) : foodRowEl(x.f))))];
-        if (note && note.parentNode === body) note.before(...nodes); else body.append(...nodes); // Hinweis bleibt ganz unten
-        c += items.length;
-      }
-      return idx < dayList.length;
-    };
-    more();
-    body.addEventListener('scroll', () => { if (body.scrollTop + body.clientHeight > body.scrollHeight - 700) more(); });
-  }
+  const body = el('div', { class: 'list' });
+  const all = [...(kind === 'food' ? [] : list).map((e) => ({ e, d: e.date, k: e.date + e.time })), ...foods.map((f) => ({ f, d: f.date, k: f.date + f.time }))].sort((a, b) => b.k.localeCompare(a.k));
+  if (!all.length) body.append(el('div', { class: 'empty' }, q ? t('Kein Essen mit „{q}“ in diesem Zeitraum.', { q }) : t('Keine Einträge in diesem Zeitraum.')));
+  const byDay = new Map();
+  for (const x of all) { if (!byDay.has(x.d)) byDay.set(x.d, []); byDay.get(x.d).push(x); }
+  const dayList = [...byDay]; let idx = 0;
+  // Bei vielen Einträgen (Tausende) wird die Liste stückweise aufgebaut
+  const more = (n = 120) => {
+    let c = 0;
+    while (idx < dayList.length && c < n) {
+      const [d, items] = dayList[idx++];
+      const nodes = [el('div', { class: 'day' }, el('span', {}, dayLabel(d)), el('span', {}, items.length + '×')),
+        el('div', { class: 'card' }, items.map((x) => (x.e ? rowEl(x.e) : foodRowEl(x.f))))];
+      if (note && note.parentNode === body) note.before(...nodes); else body.append(...nodes); // Hinweis bleibt ganz unten
+      c += items.length;
+    }
+    return idx < dayList.length;
+  };
+  more();
+  body.addEventListener('scroll', () => { if (body.scrollTop + body.clientHeight > body.scrollHeight - 700) more(); });
   if (note) body.append(note); // Hinweis zu älteren Einträgen steht am Ende der Seite, damit er nichts verdeckt
   body.dataset.key = key;
   const parts = [summary, body].filter(Boolean);
   if (keep) root.append(...parts); else { const filters = el('div', { class: 'filters' }, pillRow()); if (S.foodOn && S.histSearch && kind !== 'stool' && !S.histWarn) filters.append(foodSearch(kind)); root.append(filters, ...parts); }
-  if (more) while (body.scrollHeight < prevScroll + body.clientHeight + 300 && more()); // Scrollposition nach Änderungen halten
+  while (body.scrollHeight < prevScroll + body.clientHeight + 300 && more()); // Scrollposition nach Änderungen halten
   body.scrollTop = prevScroll;
 }
