@@ -11,13 +11,13 @@ import { download, downloadApi, exportCsv, exportJson, exportJsonEncrypted, impo
 import { accountDeleteAvailable, accountDeleteCard } from './account.js';
 import { accountCard, adminCards, askAutoPassword, askWhole, askNewPin, askSheet, confirmUnsynced, logoutSheet, pwTempCard, usersCards } from './admin.js';
 import { canPrompt, inApk, isInstalled, isIos, promptInstall, secure } from './pwa.js';
-import { bioDisable, bioEnable, bioEnabled, bioHintMsg, bioNeedPinMsg, bioSupported, bioUnavailableMsg } from './bio.js';
+import { bioDisable, bioEnable, bioEnabled, bioUnlock, bioHintMsg, bioNeedPinMsg, bioSupported, bioUnavailableMsg } from './bio.js';
 import { encryptionCards, keyBanner } from './e2ee-ui.js';
 import { apiFetch, appVersion, cleanServerUrl, serverConn } from './net.js';
 import { cmpVersion, versionMismatch } from './version.js';
 import { vault } from './vault.js';
 import { applyTheme, applyUrgeColor, paintBadge, refreshViews, syncNav, toast, updateShown } from './ui.js';
-import { DAYS_MAX, KEEP_MAX, KEEP_OPTIONS, autoAvailable, autoDays, autoEncAvailable, autoEncrypted, autoFolder, autoKeep, autoState, clearAutoPassword, isCustomDays, isCustomKeep, runAutoBackup, setAutoDays, setAutoKeep } from './autobackup.js';
+import { DAYS_MAX, KEEP_MAX, KEEP_OPTIONS, autoAvailable, autoDays, autoEncAvailable, autoEncrypted, autoFolder, autoKeep, autoPassword, autoState, clearAutoPassword, isCustomDays, isCustomKeep, runAutoBackup, setAutoDays, setAutoKeep } from './autobackup.js';
 import { REMIND_MAX, REMIND_OPTIONS, backupDue, isCustomRemind, remindDays, setRemindDays } from './bkprefs.js';
 import { isNative, plugin, privacyAvailable, privacyOn, setPrivacy } from './native.js';
 import { checkPin, lockAfter, lockAvailable, lockOn, removePin, setLockAfter, setPin } from './applock.js';
@@ -48,6 +48,28 @@ export function confirmWipe() {
       ? (n === 1 ? t('{x} wird von diesem Gerät entfernt. Das lässt sich nicht rückgängig machen, sichere die Daten vorher als JSON-Backup.', { x: nE(n) }) : t('{x} werden von diesem Gerät entfernt. Das lässt sich nicht rückgängig machen, sichere die Daten vorher als JSON-Backup.', { x: nE(n) }))
       : (n === 1 ? t('{x} wird auf diesem Handy, auf dem Server und auf allen anderen Geräten entfernt. Server-Backups bleiben erhalten, du kannst sie danach unter „Daten“ zurückspielen oder einzeln löschen.', { x: nE(n) }) : t('{x} werden auf diesem Handy, auf dem Server und auf allen anderen Geräten entfernt. Server-Backups bleiben erhalten, du kannst sie danach unter „Daten“ zurückspielen oder einzeln löschen.', { x: nE(n) }))),
     el('div', { class: 'btns' }, cancel, del));
+  const ov = openOverlay(sheet, close);
+}
+
+// Aktuelle PIN der App-Sperre abfragen und prüfen (true = richtig)
+async function askOldPin(title) {
+  const v = await askSheet({ title, fields: [{ name: 'p', type: 'password', pin: true, label: t('Aktuelle PIN'), required: true }], ok: t('Weiter') });
+  if (!v) return false;
+  const r = await checkPin(v.p);
+  if (r.ok) return true;
+  toast(r.wait ? t('Zu viele Versuche. Bitte {s} Sekunden warten.', { s: r.wait }) : t('Falsche PIN.'));
+  return false;
+}
+// Backup-Passwort anzeigen: bei eingeschalteter App-Sperre erst Fingerabdruck/Gesicht oder PIN
+async function showAutoPassword() {
+  if (lockOn() && !((bioEnabled() && (await bioUnlock())) || (await askOldPin(t('Passwort anzeigen'))))) return;
+  const pw = await autoPassword();
+  if (!pw) { toast(t('Dieses Passwort wurde vor dem Update festgelegt und ist nicht gespeichert. Lege es unter „Passwort ändern“ neu fest, dann lässt es sich anzeigen.')); return; }
+  const close = () => ov.remove();
+  const ok = el('button', { type: 'button', class: 'primary' }, t('Schließen'));
+  ok.addEventListener('click', close);
+  const sheet = el('div', { class: 'sheet', role: 'dialog', 'aria-label': t('Backup-Passwort') },
+    el('h2', {}, t('Backup-Passwort')), el('p', { class: 'pwshow' }, pw), el('div', { class: 'btns' }, ok));
   const ov = openOverlay(sheet, close);
 }
 
@@ -105,14 +127,15 @@ export function reportCard() {
     const info = LS.get('reportInfo', null) || null;
     const hasFood = S.foodOn || activeFoods().length > 0;
     const v = await askSheet({ title: t('PDF-Bericht'), focus: false, ok: t('PDF erstellen'),
-      text: t('Name und Geburtsdatum sind freiwillig und erscheinen nur im PDF, z. B. für die Arztpraxis.'),
+      text: t('Name, Geburtsdatum und Notizen sind freiwillig und erscheinen nur im PDF, nicht im Export.'),
       fields: [{ name: 'name', label: t('Name (optional)'), value: (info && info.name) || '' }, { name: 'birth', label: t('Geburtsdatum (optional)'), value: (info && info.birth) || '' },
+        { name: 'note', type: 'textarea', label: t('Notizen und Fragen für die Arztpraxis (optional)'), value: (info && info.note) || '' },
         ...(hasFood ? [{ name: 'food', type: 'toggle', label: t('Essen einbeziehen'), value: !!(info && info.food) }] : []),
         { name: 'bw', type: 'toggle', label: t('Schwarz-Weiß (für Drucker ohne Farbe)'), value: !!(info && info.bw) },
         { name: 'password', type: 'password', label: t('Passwort für das PDF (optional)'), value: '' },
         { name: 'keep', type: 'toggle', label: t('Angaben auf diesem Gerät merken'), value: !!info }] });
     if (!v) return;
-    const opts = { name: v.name.trim().slice(0, 60), birth: v.birth.trim().slice(0, 20), food: !!v.food, bw: !!v.bw };
+    const opts = { name: v.name.trim().slice(0, 60), birth: v.birth.trim().slice(0, 20), note: v.note.trim().slice(0, 800), food: !!v.food, bw: !!v.bw };
     LS.set('reportInfo', v.keep ? opts : null); // das Passwort wird nie gespeichert
     opts.password = v.password || '';
     // auch der gleich lange Zeitraum davor wird gebraucht (Vergleich in der Zusammenfassung)
@@ -570,14 +593,6 @@ export function renderData() {
   };
   const solo = S.standalone;
   // ---- App-Sperre (lokale PIN dieses Geräts, in jedem Betrieb optional; geht nie an den Server) ----
-  const askOldPin = async (title) => {
-    const v = await askSheet({ title, fields: [{ name: 'p', type: 'password', pin: true, label: t('Aktuelle PIN'), required: true }], ok: t('Weiter') });
-    if (!v) return false;
-    const r = await checkPin(v.p);
-    if (r.ok) return true;
-    toast(r.wait ? t('Zu viele Versuche. Bitte {s} Sekunden warten.', { s: r.wait }) : t('Falsche PIN.'));
-    return false;
-  };
   const appLockCard = () => {
     if (!lockAvailable()) return card(t('App-Sperre'), el('p', {}, t('Nicht verfügbar: Dafür braucht es HTTPS oder die App.')));
     if (!lockOn()) {
@@ -633,7 +648,7 @@ export function renderData() {
     const stat = !st ? null : st.ok ? t('Letztes automatisches Backup: {d}', { d: new Date(st.at).toLocaleString(LOC, { dateStyle: 'short', timeStyle: 'short' }) })
       : t('Automatisches Backup fehlgeschlagen: {e}', { e: st.error });
     const enc = autoEncrypted(), on = autoDays() > 0;
-    // Passwort festlegen: abgeleiteter Schlüssel wird gespeichert, das Passwort selbst nicht (askAutoPassword in admin.js)
+    // Passwort festlegen (askAutoPassword in admin.js); anzeigen erst nach PIN/Fingerabdruck, falls die App-Sperre an ist
     const askAutoPw = async () => { if (await askAutoPassword()) renderData(); };
     const pickEnc = (v) => { if (v && !enc) askAutoPw(); else if (!v && enc) clearAutoPassword().then(renderData); };
     // „Eigene“: Zahl über das Eingabefenster; der gewählte Wert steht dann auf dem Chip
@@ -657,7 +672,7 @@ export function renderData() {
         toast(r === true ? t('Backup gespeichert: {f}', { f: (autoState() || {}).name || '' }) : r === false ? t('Backup fehlgeschlagen: {e}', { e: (autoState() || {}).error || '' }) : t('Nichts gesichert: Es gibt noch keine Einträge.'));
         renderData();
       }),
-        ...(enc ? [btn(t('Passwort ändern'), askAutoPw)] : [])));
+        ...(enc ? [btn(t('Passwort anzeigen'), showAutoPassword), btn(t('Passwort ändern'), askAutoPw)] : [])));
   };
   // Roter Punkt an dem, was man antippen soll, solange ein Backup fällig ist (wie am Tab „Optionen“)
   const due = solo && backupDue();

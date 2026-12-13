@@ -83,9 +83,16 @@ export class Pdf {
 
 // mode: Auswertungen sind in allen Umfängen gleich, nur die Einträge unterscheiden sich:
 // 'full' = Tabelle mit allen Spalten und Notizen, 'normal' = kompakte Tabelle, 'short' = nur Auffälligkeiten
-// opts: name/birth (nur im PDF), food = Essen einbeziehen
+// opts: name/birth/note (nur im PDF), food = Essen einbeziehen
 // Hervorgehoben (neutral, ohne Bewertung): Blut, Stuhlfarbe rot oder schwarz; auffällig außerdem Schleim und Schmerzen ab „mittel“
 const RED_BLACK = new Set([5, 6]);
+const wrapText = (t, n) => { const out = []; let cur = ''; for (const w of String(t).split(' ')) { if ((cur + ' ' + w).trim().length > n) { out.push(cur); cur = w; } else cur = (cur + ' ' + w).trim(); } if (cur) out.push(cur); return out; };
+// Notiz in Zeilen für das PDF: Absätze bleiben erhalten, höchstens max Zeilen (sonst passt Seite 1 nicht mehr)
+export function noteLines(note, width = 100, max = 12) {
+  const lines = String(note || '').split('\n').flatMap((p) => (p.trim() ? wrapText(p.trim(), width) : []));
+  if (lines.length <= max) return lines;
+  return [...lines.slice(0, max - 1), lines[max - 1].slice(0, width - 1) + '…'];
+}
 const warnColor = (e) => RED_BLACK.has(e.color);
 export async function buildReport(from, to, mode = 'full', opts = {}) {
   // Farben: normal farbig; bw = Schwarz-Weiß für Drucker/Fax ohne Farbe (Grautöne, Hervorhebungen schwarz und fett)
@@ -121,6 +128,14 @@ export async function buildReport(from, to, mode = 'full', opts = {}) {
   y += 18;
   pdf.text(40, y, t('Zeitraum: {a} – {b} ({n} Tage)   ·   erstellt am {c}', { a: fmtD(from), b: fmtD(effTo), n: days, c: fmtD(today) }), 10); y += 12;
   pdf.text(40, y, t('Eigene Aufzeichnung, keine Diagnose. Konsistenz nach Bristol-Stuhlformen-Skala (1–2 hart, 3–4 normal, 5–7 weich bis flüssig).'), 7.5, { color: PDF_GREY }); y += 16;
+
+  // Notizen und Fragen für die Arztpraxis: nur im PDF (auf dem Gerät gemerkt, nie exportiert oder synchronisiert)
+  const docNote = noteLines(opts.note);
+  if (docNote.length) {
+    pdf.text(40, y, t('Notizen und Fragen'), 11, { bold: true }); y += 14;
+    for (const l of docNote) { pdf.text(40, y, l, 9.5); y += 12.5; }
+    y += 8;
+  }
 
   // Zusammenfassung
   pdf.rect(40, y, 515, 93, '0.95 0.96 0.96');
@@ -236,7 +251,6 @@ export async function buildReport(from, to, mode = 'full', opts = {}) {
   pdf.text(40, y, t('Einträge').replace(/^./, (c) => c.toUpperCase()), 11, { bold: true }); y += 14;
   head();
   let prevDate = '', shade = false;
-  const wrapText = (t, n) => { const out = []; let cur = ''; for (const w of String(t).split(' ')) { if ((cur + ' ' + w).trim().length > n) { out.push(cur); cur = w; } else cur = (cur + ' ' + w).trim(); } if (cur) out.push(cur); return out; };
   for (const e of all) {
     const nl = e.note ? (isFull ? wrapText(e.note, 120).slice(0, 2) : [cut(e.note, 120)]) : [], rowH = (isFull ? 13.5 : 12.5) + nl.length * 9;
     if (y + rowH > 800) { pdf.page(); y = 50; head(); }

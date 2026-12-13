@@ -12,11 +12,12 @@ const src = (f) => fs.readFileSync(path.join(ROOT, 'public/js', f), 'utf8');
 const dataUrl = (code) => 'data:text/javascript;base64,' + Buffer.from(code).toString('base64');
 
 // report.js ohne seine Abhängigkeiten laden: nur die Pdf-Klasse wird gebraucht
-async function loadPdf() {
+async function loadReport() {
   let code = src('report.js').replace(/^import .*$/gm, '').replaceAll("'./pdfcrypt.js'", JSON.stringify(dataUrl(src('pdfcrypt.js'))));
   code = "const appName = () => 'GutKeeper', S = { config: {} }; const t = (s, o = {}) => s.replace(/\\{(\\w+)\\}/g, (_, k) => o[k]);\n" + code;
-  return (await import(dataUrl(code))).Pdf;
+  return import(dataUrl(code));
 }
+const loadPdf = async () => (await loadReport()).Pdf;
 function sample(Pdf) {
   const p = new Pdf();
   p.text(40, 50, 'Stuhlprotokoll – Test (äöü ß) \\ „x“', 22, { bold: true });
@@ -119,4 +120,15 @@ test('pdfcrypt: hash2B stimmt mit der unabhängigen Umsetzung überein', async (
   assert.equal(pw.length, 127);
   assert.ok(Buffer.from(await h(pw, salt, ud)).equals(hash2B(Buffer.from(pw), salt, ud)));
   assert.ok(Buffer.from(await h(pw, salt)).equals(hash2B(Buffer.from(pw), salt)));
+});
+
+test('Arzt-Notiz: Absätze bleiben, lange Zeilen werden umbrochen, zu lange Notizen gekürzt', async () => {
+  const { noteLines } = await loadReport();
+  assert.deepEqual(noteLines(''), []);
+  assert.deepEqual(noteLines('  Frage 1?\n\n Frage 2? '), ['Frage 1?', 'Frage 2?']);
+  const long = noteLines(Array(60).fill('wort').join(' '), 20);
+  assert.ok(long.length > 1 && long.every((l) => l.length <= 20));
+  const many = noteLines(Array(30).fill('Zeile').join('\n'));
+  assert.equal(many.length, 12);
+  assert.ok(many[11].endsWith('…'));
 });

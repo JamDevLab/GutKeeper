@@ -539,6 +539,8 @@ a.menurow { color: inherit; text-decoration: none; }
 .ab-t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .askf { margin-top: 8px; }
 .askin { width: 100%; height: 46px; border-radius: 12px; background: var(--opt); padding: 0 14px; font-size: 16px; color: inherit; }
+textarea.askin { height: auto; min-height: 96px; padding: 10px 14px; font: inherit; font-size: 16px; line-height: 1.4; resize: vertical; }
+.pwshow { font-family: ui-monospace, monospace; font-size: 18px; padding: 12px 14px; background: var(--opt); border-radius: 12px; user-select: all; overflow-wrap: anywhere; }
 .askin:focus { outline: 2px solid var(--acc); background: var(--surface); }
 .sheet .askf:first-of-type { margin-top: 10px; }
 .urow { padding: 12px 0; border-top: 1px solid var(--line); }

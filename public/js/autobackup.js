@@ -1,6 +1,6 @@
 // Backup-Erinnerung beim Öffnen und automatisches Backup (nur in der Android-App): schreibt eine JSON-Datei in den Ordner
 // „Dokumente/GutKeeper“ (bleibt auch nach dem Deinstallieren erhalten) und behält die letzten N (einstellbar).
-// Optional verschlüsselt mit Passwort: Gespeichert wird nur der daraus abgeleitete Schlüssel (siehe vault.js), nicht das Passwort.
+// Optional verschlüsselt mit Passwort: Gespeichert werden der abgeleitete Schlüssel und, mit dem Geräteschlüssel verschlüsselt, das Passwort zum Anzeigen (siehe vault.js).
 import { backupAge, backupDue } from './bkprefs.js';
 import { deriveWrapKey, wrapTextKey } from './cipher.js';
 import { fileBase, t } from './i18n.js';
@@ -47,10 +47,12 @@ export const autoEncrypted = () => !!DEV.get('autoBkEnc', false);
 // Backup noch als aktuell, die nächste Datei kam erst nach einem Tag bzw. einer Woche, und die alten Klartext-Dateien blieben liegen.
 // Deshalb wird der Zeitplan hier zurückgesetzt (beim Öffnen ist sofort ein Backup fällig) und runAutoBackup räumt Klartext-Dateien weg.
 export async function setAutoPassword(password) {
-  await vault.setBackupKey(await deriveWrapKey(password));
+  await vault.setBackupKey(await deriveWrapKey(password), password);
   DEV.set('autoBkEnc', true);
   DEV.set('autoBkState', null);
 }
+// Gespeichertes Backup-Passwort (null bei Passwörtern, die vor dieser Funktion festgelegt wurden)
+export const autoPassword = () => vault.getBackupPassword().catch(() => null);
 export async function clearAutoPassword() {
   DEV.set('autoBkEnc', false);
   DEV.set('autoBkState', null);

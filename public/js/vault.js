@@ -32,6 +32,7 @@ function plainVault() {
     async getBackupKey() { return null; },
     async setBackupKey() { throw new Error('unsupported'); },
     async clearBackupKey() { /* nichts zu tun */ },
+    async getBackupPassword() { return null; },
     async moveTo() { /* localStorage wird in util.js umgezogen */ },
     async clearPrefix() { /* localStorage wird in util.js geleert */ },
     async clearAll() { /* localStorage wird in util.js geleert */ },
@@ -128,7 +129,9 @@ async function idbVault(db) {
   // Schlüssel für verschlüsselte automatische Backups: { key (CryptoKey, nur Verschlüsseln), salt, iter }.
   // IndexedDB speichert den CryptoKey selbst; auslesen lässt er sich nicht.
   api.getBackupKey = async () => { const r = await req(tx('keys').objectStore('keys').get('autobk')); return r ? { key: r.key, salt: r.salt, iter: r.iter } : null; };
-  api.setBackupKey = async (k) => { const t = tx('keys', 'readwrite'); t.objectStore('keys').put({ id: 'autobk', ...k }); await done(t); };
+  // pw: das Passwort selbst, mit dem Geräteschlüssel verschlüsselt, damit es sich nach PIN/Fingerabdruck anzeigen lässt
+  api.setBackupKey = async (k, pw) => { const rec = { id: 'autobk', ...k, ...(pw ? { pw: await enc(te.encode(pw), 'autobk-pw') } : {}) }; const t = tx('keys', 'readwrite'); t.objectStore('keys').put(rec); await done(t); };
+  api.getBackupPassword = async () => { const r = await req(tx('keys').objectStore('keys').get('autobk')); return r && r.pw ? td.decode(await dec(r.pw, 'autobk-pw')) : null; };
   api.clearBackupKey = async () => { const t = tx('keys', 'readwrite'); t.objectStore('keys').delete('autobk'); await done(t); };
 
   // Konto wechseln (Einzelnutzer-Daten werden zum Hauptkonto) bzw. lokale Daten eines Kontos löschen

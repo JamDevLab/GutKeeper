@@ -15,7 +15,7 @@ let run = 0;
 async function setup({ vaultMode = 'idb', noKey = false, lang = 'de' } = {}) {
   const cipher = await load(src('cipher.js'));
   const mem = new Map(), files = new Map(), calls = [];
-  let key = null;
+  let key = null, pw = null;
   Object.assign(globalThis, {
     __lang: lang, __cipher: cipher, __mem: mem, __files: files, __calls: calls,
     __fs: {
@@ -27,8 +27,9 @@ async function setup({ vaultMode = 'idb', noKey = false, lang = 'de' } = {}) {
     __vault: {
       mode: vaultMode,
       getBackupKey: async () => (noKey ? null : key),
-      setBackupKey: async (k) => { if (vaultMode === 'plain') throw new Error('unsupported'); key = k; },
-      clearBackupKey: async () => { key = null; },
+      setBackupKey: async (k, p) => { if (vaultMode === 'plain') throw new Error('unsupported'); key = k; pw = p || null; },
+      clearBackupKey: async () => { key = null; pw = null; },
+      getBackupPassword: async () => pw,
     },
   });
   const head = `const DEV = { get: (k, d) => (__mem.has(k) ? JSON.parse(__mem.get(k)) : d), set: (k, v) => __mem.set(k, JSON.stringify(v)) };
@@ -54,6 +55,9 @@ test('Auto-Backup mit Passwort: jede Datei ist verschlüsselt und lässt sich mi
   assert.equal(w.gutkeeper, 'encrypted');
   assert.equal(JSON.parse((await unwrap(w, 'geheim-1234')).toString('utf8')).entries[0].note, 'geheim');
   await assert.rejects(() => unwrap(w, 'falsch'));
+  assert.equal(await mod.autoPassword(), 'geheim-1234', 'Passwort lässt sich anzeigen');
+  await mod.clearAutoPassword();
+  assert.equal(await mod.autoPassword(), null, 'nach dem Ausschalten ist es weg');
 });
 
 test('Passwort nach dem ersten Backup: sofort neues verschlüsseltes Backup fällig, Klartext-Dateien verschwinden', async () => {
