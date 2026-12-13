@@ -255,6 +255,11 @@ todayStr = () => '2026-01-10', ymd = (d) => d.toISOString().slice(0, 10), addDay
   assert.ok(foodMatch({ text: 'Käsebrot mit Gurke' }, 'kase'));
   assert.ok(foodMatch({ text: 'Café au lait' }, ' CAFE '));
   assert.ok(!foodMatch({ text: 'Apfel' }, 'kase'));
+  assert.ok(foodMatch({ text: 'Käsespätzle' }, 'kaesespaetzle'));
+  assert.ok(foodMatch({ text: 'Kaesebrot' }, 'käse'));
+  assert.ok(foodMatch({ text: 'Müsli' }, 'muesli'));
+  assert.ok(foodMatch({ text: 'Straßenfest-Bratwurst' }, 'STRASSE'));
+  assert.ok(foodMatch({ text: 'Blaubeeren' }, 'beere'));
   const e = (date, time) => ({ date, time });
   const list = [e('2026-01-01', '07:00'), e('2026-01-01', '13:00'), e('2026-01-03', '11:00'), e('2026-01-03', '13:00')];
   assert.deepEqual(stoolsAfter(list, [e('2026-01-01', '12:00')]), [list[1], list[2]]);

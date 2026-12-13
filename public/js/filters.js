@@ -35,8 +35,9 @@ export const inRange = () => {
   return viewEntries().filter((e) => e.date >= from && e.date <= to);
 };
 
-// Essen-Suche im Verlauf: Groß-/Kleinschreibung und Akzente egal („kase“ findet „Käse“)
-const fold = (s) => String(s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+// Essen-Suche im Verlauf: Groß-/Kleinschreibung und Akzente egal; „kase“ und „kaese“ finden „Käse“, „strasse“ findet „Straße“
+// (beide Seiten werden gleich vereinfacht, daher passt auch „ae“ im Text zu „a“ in der Suche)
+const fold = (s) => String(s || '').toLowerCase().replace(/ß/g, 'ss').replace(/([aou])e/g, '$1').normalize('NFD').replace(/\p{M}/gu, '').trim();
 export const foodMatch = (f, q) => fold(f.text).includes(fold(q));
 // Stuhl-Einträge bis zu hours Stunden nach einem der Essen, damit man mögliche Auswirkungen sieht
 export function stoolsAfter(list, foods, hours = 48) {
