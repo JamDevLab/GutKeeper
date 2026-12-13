@@ -45,6 +45,12 @@ export function stoolsAfter(list, foods, hours = 48) {
   return list.filter((e) => { const x = ts(e); return times.some((f) => x >= f && x - f <= hours * 36e5); });
 }
 
+export function periodLabel() { // kurze Beschriftung des gewählten Zeitraums (für die Pille im Verlauf)
+  if (flt.mode === 'month') { const [y, m] = flt.month.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleDateString(LOC, { month: 'long', year: 'numeric' }); }
+  if (flt.mode === 'year') return String(flt.year);
+  if (flt.mode === 'range') { const f = (d) => new Date(d + 'T12:00').toLocaleDateString(LOC, { day: '2-digit', month: '2-digit' }); return `${f(flt.from)}–${f(flt.to)}`; }
+  return MODES.find(([m]) => m === flt.mode)[1];
+}
 export function buildFilters(rerender) {
   const chips = el('div', { class: 'chips' }, MODES.map(([m, label]) => {
     const b = el('button', { class: 'chip' + (flt.mode === m ? ' on' : '') }, label);
