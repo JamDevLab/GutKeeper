@@ -2,6 +2,16 @@
 
 **English** · [Deutsch](CHANGELOG.de.md)
 
+## 1.1.0
+
+- **Food search in the history:** a magnifier next to Stool / Both / Food opens a search field. It finds food entries by text and also matches German spellings without umlauts (kaese, strasse). In "Both" it also shows the bowel movements in the 12, 24 or 48 hours after the matching food.
+- **Notes for the doctor:** a notes field on the PDF report page for questions to bring to the next appointment. It is saved automatically, encrypted and only on this device, and never exported or synced. When you create the report, you choose whether the notes go on page 1.
+- **Auto-backup password** (Android app): "Show password" shows the current password of the automatic backup, after PIN or fingerprint if the app lock is on. Passwords set before this version cannot be shown.
+- **Start screen:** the same colors from the splash screen to the app, no white flash.
+- **Languages:** unknown browser languages get English. A new language needs only a translation file (see docs/DEVELOPMENT).
+- **Server:** clear bilingual messages with a `chown` hint when the data or backup folder is not writable, instead of a stack trace; a failed automatic backup is logged once a day.
+- **Test builds:** a debug APK installs next to the release app as "GutKeeper Dev" and keeps its auto-backups in its own folder.
+
 ## 1.0.0
 
 First release.

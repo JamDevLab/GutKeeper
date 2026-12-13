@@ -2,6 +2,16 @@
 
 [English](CHANGELOG.md) · **Deutsch**
 
+## 1.1.0
+
+- **Essenssuche im Verlauf:** Eine Lupe neben Stuhl / Beides / Essen klappt ein Suchfeld auf. Es findet Essenseinträge nach Text, auch in Schreibweisen ohne Umlaute (kaese, strasse). Unter „Beides“ zeigt es zusätzlich die Stuhlgänge in den 12, 24 oder 48 Stunden nach dem gefundenen Essen.
+- **Notizen für die Arztpraxis:** ein Notizfeld auf der Seite „PDF-Bericht“ für Fragen zum nächsten Termin. Es wird automatisch gespeichert, verschlüsselt und nur auf diesem Gerät, und nie exportiert oder abgeglichen. Beim Erstellen des Berichts wählst du, ob die Notiz auf Seite 1 kommt.
+- **Passwort der automatischen Sicherung** (Android-App): „Passwort anzeigen“ zeigt das aktuelle Passwort, bei aktiver App-Sperre nach PIN oder Fingerabdruck. Vor dieser Version gesetzte Passwörter lassen sich nicht anzeigen.
+- **Startbildschirm:** dieselben Farben vom Splash bis zur App, kein weißes Aufblitzen.
+- **Sprachen:** Unbekannte Browsersprachen bekommen Englisch. Eine neue Sprache braucht nur noch eine Übersetzungsdatei (siehe docs/DEVELOPMENT).
+- **Server:** klare zweisprachige Meldung mit `chown`-Hinweis, wenn Daten- oder Sicherungsordner nicht beschreibbar sind, statt eines Stacktraces; eine fehlgeschlagene automatische Sicherung wird einmal am Tag gemeldet.
+- **Testversionen:** Eine Debug-APK installiert sich als „GutKeeper Dev“ neben der normalen App und legt ihre automatischen Sicherungen in einen eigenen Ordner.
+
 ## 1.0.0
 
 Erste Veröffentlichung.
