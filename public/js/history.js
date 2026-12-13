@@ -216,7 +216,7 @@ function pillRow() { // eine Zeile: Zeitraum, Anzeige (Stuhl/Beides/Essen) und d
   const kl = KINDS.find(([v]) => v === S.histKind)[1];
   row.append(pill(kl, t('Anzeigen') + ': ' + kl, kindSheet));
   if (S.histWarn) return row;
-  const lens = el('button', { type: 'button', class: 'chip lens' + (S.histSearch ? ' on' : ''), 'aria-label': t('Essen suchen'), 'aria-expanded': String(S.histSearch), html: ICON.search });
+  const lens = el('button', { type: 'button', class: 'chip lens' + (S.histSearch ? ' on' : ''), 'aria-label': t('Essen suchen'), 'aria-expanded': String(S.histSearch), html: ICON.search + (S.histSearch ? ICON.up : '') }); // Pfeil nach oben: ein Tipp klappt die Suche wieder zu
   lens.addEventListener('click', () => {
     S.histSearch = !S.histSearch; S.histQ = '';
     if (S.histSearch && S.histKind === 'stool') { S.histKind = 'both'; DEV.set('histKind', 'both'); } // Suche gilt dem Essen
