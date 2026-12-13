@@ -2,6 +2,13 @@
 
 **English** · [Deutsch](CHANGELOG.de.md)
 
+## 1.2.0
+
+- **History header:** period and view (stool / both / food) are now pills in one row; each opens a picker from the bottom. The magnifier opens the food search in a second row and shows an up arrow while it is open. The time window for bowel movements after a food (12, 24 or 48 h) is chosen in its own picker instead of the system menu.
+- **History shows entries only:** the year overview with heatmap is gone from the history; for a whole year the history lists the entries, the analysis lives in Statistics.
+- **Statistics:** the average consistency chart labels all seven types on its axis.
+- **Recap image "Overview with scale":** dates under the bars, and fewer numbers on the left scale so they do not crowd.
+
 ## 1.1.0
 
 - **Food search in the history:** a magnifier next to Stool / Both / Food opens a search field. It finds food entries by text and also matches German spellings without umlauts (kaese, strasse). In "Both" it also shows the bowel movements in the 12, 24 or 48 hours after the matching food.

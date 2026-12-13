@@ -2,6 +2,13 @@
 
 [English](CHANGELOG.md) · **Deutsch**
 
+## 1.2.0
+
+- **Kopf des Verlaufs:** Zeitraum und Anzeige (Stuhl / Beides / Essen) sind jetzt Pillen in einer Zeile; jede öffnet eine Auswahl von unten. Die Lupe öffnet die Essenssuche in einer zweiten Zeile und zeigt bei offener Suche einen Pfeil nach oben. Das Zeitfenster für Stuhlgänge nach dem Essen (12, 24 oder 48 h) wählst du in einer eigenen Auswahl statt im Systemmenü.
+- **Verlauf nur mit Einträgen:** Die Jahresübersicht mit Heatmap ist aus dem Verlauf entfernt; bei einem ganzen Jahr listet der Verlauf die Einträge, die Auswertung steht in der Statistik.
+- **Statistik:** Die Grafik zur Ø-Konsistenz beschriftet alle sieben Typen an der Achse.
+- **Rückblick-Bild „Übersicht mit Skala“:** Daten unter den Balken und weniger Zahlen an der linken Skala, damit sie nicht aneinanderstoßen.
+
 ## 1.1.0
 
 - **Essenssuche im Verlauf:** Eine Lupe neben Stuhl / Beides / Essen klappt ein Suchfeld auf. Es findet Essenseinträge nach Text, auch in Schreibweisen ohne Umlaute (kaese, strasse). Unter „Beides“ zeigt es zusätzlich die Stuhlgänge in den 12, 24 oder 48 Stunden nach dem gefundenen Essen.
