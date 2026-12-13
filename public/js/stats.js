@@ -42,7 +42,7 @@ export function lineChart(vals, { xl = [] } = {}) {
   const W = 320, H = 112, pl = 16, pb = 16, pt = 8, n = vals.length, bw = (W - pl) / n, ph = H - pb - pt;
   const yv = (v) => H - pb - (ph * (v - 1)) / 6, xv = (i) => pl + i * bw + bw / 2;
   let s = `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img"><rect class="band" x="${pl}" y="${yv(4)}" width="${W - pl}" height="${yv(3) - yv(4)}"/>`;
-  for (const v of [1, 3, 4, 7]) s += `<line x1="${pl}" x2="${W}" y1="${yv(v)}" y2="${yv(v)}"/><text x="0" y="${yv(v) + 3}">${v}</text>`;
+  for (let v = 1; v <= 7; v++) s += `<line x1="${pl}" x2="${W}" y1="${yv(v)}" y2="${yv(v)}"/><text x="0" y="${yv(v) + 3}">${v}</text>`;
   let d = '';
   vals.forEach((v, i) => { if (v != null) d += `${d && vals[i - 1] != null ? 'L' : 'M'}${xv(i).toFixed(1)} ${yv(v).toFixed(1)}`; });
   s += `<path class="ln" d="${d}"/>`;

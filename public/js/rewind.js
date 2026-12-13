@@ -198,9 +198,9 @@ function draw(s, key, from, to, design = 'overview') {
     // Balken; im Design „Übersicht mit Skala“ mit Hilfslinien und Zahlen links
     const scale = design === 'overviewScale';
     const lab = scale ? 56 : 0; // Platz für die Zahlen der Skala
-    const bx = 80 + lab, by = scale ? 1022 : 1000, bw = W - 160 - lab, bh = (s.n ? 205 : 140) - (scale ? 22 : 0); // mit Skala etwas Luft unter der Überschrift
+    const bx = 80 + lab, by = scale ? 1022 : 1000, bw = W - 160 - lab, bh = (s.n ? 205 : 140) - (scale ? 58 : 0); // mit Skala Luft unter der Überschrift und Platz für die Daten unten
     const peak = Math.max(1, ...s.bars);
-    const tick = peak <= 6 ? 1 : Math.ceil(peak / 5); // höchstens etwa 6 Linien
+    const tick = Math.ceil(peak / 4); // höchstens 5 Linien, damit die Zahlen bei der niedrigeren Fläche nicht aneinanderstoßen
     const max = scale ? Math.ceil(peak / tick) * tick : peak;
     const base = by + bh + 10; // Grundlinie der Balken
     txt(s.size === 1 ? t('Stuhlgänge pro Tag') : s.size === 7 ? t('Stuhlgänge pro Woche') : t('Stuhlgänge pro Monat'), 80, 982, F(600, 28), T.dim);
@@ -212,6 +212,15 @@ function draw(s, key, from, to, design = 'overview') {
       }
     }
     const step = bw / s.bars.length, barW = Math.max(4, step * (scale ? 0.6 : 0.7));
+    if (scale) { // Skala unten: Datum unter einigen Balken (höchstens 7, gleichmäßig verteilt, erster und letzter immer)
+      const nb = s.bars.length, k = Math.min(nb, 7);
+      for (const i of new Set(Array.from({ length: k }, (_, j) => Math.round((j * (nb - 1)) / Math.max(1, k - 1))))) {
+        const d = parseD(from);
+        if (s.size === 30) d.setMonth(d.getMonth() + i, 1); else d.setDate(d.getDate() + i * s.size);
+        const lbl = d.toLocaleDateString(LOC, s.size === 30 ? { month: 'short' } : s.size === 1 && nb <= 7 ? { weekday: 'short' } : { day: 'numeric', month: 'numeric' });
+        txt(lbl, bx + i * step + step / 2, base + 36, F(500, 24), T.dim, 'center');
+      }
+    }
     s.bars.forEach((v, i) => {
       const h = v ? Math.max(8, (v / max) * bh) : 4;
       rr(bx + i * step + (step - barW) / 2, base - h, barW, h, Math.min(8, barW / 2), v ? T.acc : T.off);
