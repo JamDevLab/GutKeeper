@@ -9,7 +9,7 @@ import { cryptoAvailable, importKey } from './cipher.js';
 const BASE = 'gutkeeper.';
 const session = (() => { try { return JSON.parse(localStorage.getItem(BASE + 'session')); } catch { return null; } })();
 const PREFIX = session && session.id ? `${BASE}u${session.id}.` : BASE;
-export const DATA_KEYS = ['entries', 'seq', 'foods', 'foodSeq', 'epoch', 'reportInfo']; // reportInfo: Name/Geburtsdatum für den PDF-Bericht
+export const DATA_KEYS = ['entries', 'seq', 'foods', 'foodSeq', 'epoch', 'reportInfo', 'reportNote']; // reportInfo/reportNote: Name, Geburtsdatum und Notiz für den PDF-Bericht
 
 const te = new TextEncoder(), td = new TextDecoder();
 const req = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });

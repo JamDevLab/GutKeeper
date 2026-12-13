@@ -69,7 +69,7 @@ export async function clearLocalAccount(id) {
 }
 // Ein Konto auf diesem Gerät vergessen, wenn es auf dem Server gelöscht wurde („Konto löschen“). Mehrbenutzer: nur der Namensraum dieses Kontos;
 // Einzelnutzer: die Kontodaten im allgemeinen Namensraum (Einträge, Abgleichstand, Merkzeichen) samt Datenschlüssel – die Geräteeinstellungen bleiben.
-const ACCOUNT_KEYS = ['entries', 'seq', 'epoch', 'foods', 'foodSeq', 'foodOn', 'keep', 'remote', 'bio', 'lastBackup', 'wipe', 'onboarded', 'auth', 'filter', 'last', 'noteKeep', 'noteKept', 'noteTags', 'foodPins', 'reportInfo'];
+const ACCOUNT_KEYS = ['entries', 'seq', 'epoch', 'foods', 'foodSeq', 'foodOn', 'keep', 'remote', 'bio', 'lastBackup', 'wipe', 'onboarded', 'auth', 'filter', 'last', 'noteKeep', 'noteKept', 'noteTags', 'foodPins', 'reportInfo', 'reportNote'];
 export async function forgetAccount(id, multi) {
   if (multi && id) { await clearLocalAccount(id); return; }
   try { ACCOUNT_KEYS.forEach((k) => localStorage.removeItem(BASE + k)); } catch { /* egal */ }

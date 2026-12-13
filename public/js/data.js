@@ -125,19 +125,20 @@ export function reportCard() {
     let [a, b] = [rep.from, rep.to]; if (a > b) [a, b] = [b, a];
     // Angaben für den Bericht: Name/Geburtsdatum nur im PDF, Essen optional; auf Wunsch auf diesem Gerät gemerkt
     const info = LS.get('reportInfo', null) || null;
-    const hasFood = S.foodOn || activeFoods().length > 0;
+    const hasFood = S.foodOn || activeFoods().length > 0, hasNote = !!String(LS.get('reportNote', '') || '').trim();
     const v = await askSheet({ title: t('PDF-Bericht'), focus: false, ok: t('PDF erstellen'),
-      text: t('Name, Geburtsdatum und Notizen sind freiwillig und erscheinen nur im PDF, nicht im Export.'),
+      text: t('Name und Geburtsdatum sind freiwillig und erscheinen nur im PDF, z. B. für die Arztpraxis.'),
       fields: [{ name: 'name', label: t('Name (optional)'), value: (info && info.name) || '' }, { name: 'birth', label: t('Geburtsdatum (optional)'), value: (info && info.birth) || '' },
-        { name: 'note', type: 'textarea', label: t('Notizen und Fragen für die Arztpraxis (optional)'), value: (info && info.note) || '' },
+        ...(hasNote ? [{ name: 'note', type: 'toggle', label: t('Notizen und Fragen einbeziehen'), value: !!(info && info.note) }] : []),
         ...(hasFood ? [{ name: 'food', type: 'toggle', label: t('Essen einbeziehen'), value: !!(info && info.food) }] : []),
         { name: 'bw', type: 'toggle', label: t('Schwarz-Weiß (für Drucker ohne Farbe)'), value: !!(info && info.bw) },
         { name: 'password', type: 'password', label: t('Passwort für das PDF (optional)'), value: '' },
         { name: 'keep', type: 'toggle', label: t('Angaben auf diesem Gerät merken'), value: !!info }] });
     if (!v) return;
-    const opts = { name: v.name.trim().slice(0, 60), birth: v.birth.trim().slice(0, 20), note: v.note.trim().slice(0, 800), food: !!v.food, bw: !!v.bw };
+    const opts = { name: v.name.trim().slice(0, 60), birth: v.birth.trim().slice(0, 20), food: !!v.food, bw: !!v.bw, note: !!v.note };
     LS.set('reportInfo', v.keep ? opts : null); // das Passwort wird nie gespeichert
     opts.password = v.password || '';
+    opts.note = v.note ? LS.get('reportNote', '') || '' : ''; // nur wenn angekreuzt
     // auch der gleich lange Zeitraum davor wird gebraucht (Vergleich in der Zusammenfassung)
     const span = diffDays(a, b > today ? today : b) + 1, pa = ymd(addDays(parseD(a), -span));
     const need = needFor(pa, b); // Zeitraum reicht über den lokal gespeicherten Bereich hinaus: vom Server nachladen
@@ -158,6 +159,10 @@ export function reportCard() {
   const hint = el('p', { class: 'bk-2 rep-hint' }, t('Ältere Einträge werden beim Erstellen vom Server geladen.'));
   const updHint = () => { let [a, b] = [rep.from, rep.to]; if (a > b) [a, b] = [b, a]; hint.hidden = S.standalone || !needFor(a, b); };
   f.addEventListener('change', updHint); tt.addEventListener('change', updHint); updHint();
+  // Notiz für die Arztpraxis: jederzeit hier aufschreiben, wird sofort gespeichert (verschlüsselt, nur dieses Gerät, nie exportiert oder synchronisiert)
+  const note = el('textarea', { class: 'askin', rows: 4, maxlength: 800, placeholder: t('z. B. Fragen für den nächsten Termin'), 'aria-label': t('Notizen und Fragen für die Arztpraxis') });
+  note.value = LS.get('reportNote', '') || '';
+  note.addEventListener('input', () => LS.set('reportNote', note.value));
   // kompakte Seite: eigene Klasse „rep-card“ (siehe style.css), die Überschrift steht schon im Seitenkopf
   return el('div', { class: 'dcard rep-card' },
     el('div', { class: 'setlbl' }, t('Umfang')),
@@ -170,6 +175,8 @@ export function reportCard() {
     el('div', { class: 'chips rep-chips' }, quick(t('4 Wochen'), () => ymd(addDays(new Date(), -27))), quick(t('3 Monate'), () => ymd(addDays(new Date(), -90))), quick(t('Alles'), first)),
     el('div', { class: 'sub rep-sub' }, f, el('span', { class: 'sep' }, t('bis')), tt),
     hint,
+    el('div', { class: 'setlbl' }, t('Notizen und Fragen für die Arztpraxis')), note,
+    el('p', { class: 'bk-2' }, t('Wird automatisch gespeichert, nur auf diesem Gerät. Beim Erstellen wählst du, ob die Notiz oben ins PDF kommt. Nie im Export.')),
     el('div', { class: 'drow' }, go));
 }
 

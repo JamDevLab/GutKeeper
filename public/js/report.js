@@ -83,7 +83,7 @@ export class Pdf {
 
 // mode: Auswertungen sind in allen Umfängen gleich, nur die Einträge unterscheiden sich:
 // 'full' = Tabelle mit allen Spalten und Notizen, 'normal' = kompakte Tabelle, 'short' = nur Auffälligkeiten
-// opts: name/birth/note (nur im PDF), food = Essen einbeziehen
+// opts: name/birth (nur im PDF), note (Notiz von der Seite „PDF-Bericht“), food = Essen einbeziehen
 // Hervorgehoben (neutral, ohne Bewertung): Blut, Stuhlfarbe rot oder schwarz; auffällig außerdem Schleim und Schmerzen ab „mittel“
 const RED_BLACK = new Set([5, 6]);
 const wrapText = (t, n) => { const out = []; let cur = ''; for (const w of String(t).split(' ')) { if ((cur + ' ' + w).trim().length > n) { out.push(cur); cur = w; } else cur = (cur + ' ' + w).trim(); } if (cur) out.push(cur); return out; };
@@ -129,7 +129,7 @@ export async function buildReport(from, to, mode = 'full', opts = {}) {
   pdf.text(40, y, t('Zeitraum: {a} – {b} ({n} Tage)   ·   erstellt am {c}', { a: fmtD(from), b: fmtD(effTo), n: days, c: fmtD(today) }), 10); y += 12;
   pdf.text(40, y, t('Eigene Aufzeichnung, keine Diagnose. Konsistenz nach Bristol-Stuhlformen-Skala (1–2 hart, 3–4 normal, 5–7 weich bis flüssig).'), 7.5, { color: PDF_GREY }); y += 16;
 
-  // Notizen und Fragen für die Arztpraxis: nur im PDF (auf dem Gerät gemerkt, nie exportiert oder synchronisiert)
+  // Notizen und Fragen für die Arztpraxis (Seite „PDF-Bericht“): nur im PDF, nie exportiert oder synchronisiert
   const docNote = noteLines(opts.note);
   if (docNote.length) {
     pdf.text(40, y, t('Notizen und Fragen'), 11, { bold: true }); y += 14;

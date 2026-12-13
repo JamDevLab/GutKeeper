@@ -36,13 +36,6 @@ export function askSheet({ title, text = '', fields = [], ok = t('OK'), cancelTe
         cb.addEventListener('change', () => { vals[f.name] = cb.checked; });
         return el('label', { class: 'chk askf' }, cb, el('span', {}, f.label));
       }
-      if (f.type === 'textarea') { // mehrzeiliger Text; Enter macht eine neue Zeile statt abzuschicken
-        vals[f.name] = f.value !== undefined ? String(f.value) : '';
-        const ta = el('textarea', { class: 'askin', rows: 4, placeholder: f.label, 'aria-label': f.label, maxlength: f.max || 800 });
-        ta.value = vals[f.name];
-        ta.addEventListener('input', () => { vals[f.name] = ta.value; });
-        return el('div', { class: 'askf' }, ta);
-      }
       vals[f.name] = f.value !== undefined ? String(f.value) : '';
       const inp = el('input', { type: f.type || 'text', class: 'askin', placeholder: f.label, 'aria-label': f.label, autocomplete: f.type === 'password' ? 'new-password' : 'off', autocapitalize: 'off', spellcheck: 'false', maxlength: f.pin ? 12 : 128, ...(f.type === 'number' ? { inputmode: 'numeric', min: 1 } : {}),
         ...(f.pin ? { inputmode: 'numeric', pattern: '[0-9]*', autocomplete: 'off' } : {}) }); // pin: Ziffern-Tastatur am Handy
