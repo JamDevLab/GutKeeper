@@ -1057,6 +1057,18 @@ test('Service Worker: Cache-Name aus App-Version und Datei-Hash, ändert sich mi
   assert.notEqual(a, b);
 });
 
+test('Datenordner nicht beschreibbar: klare Meldung statt Stacktrace, Server beendet sich', { skip: process.getuid && process.getuid() === 0 ? 'root ignoriert Dateirechte' : false }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dp-'));
+  fs.chmodSync(dir, 0o555);
+  try {
+    const err = await start({}, dir).then(() => null, (e) => e.message);
+    assert.match(err, /Server beendet: 1/);
+    assert.match(err, /Datenordner .* ist nicht beschreibbar/);
+    assert.match(err, /Data folder .* is not writable/);
+    assert.doesNotMatch(err, /EACCES|at Object/, 'kein Stacktrace');
+  } finally { fs.chmodSync(dir, 0o755); }
+});
+
 test('Backup-Ordner nicht beschreibbar (z. B. von Docker als root angelegt): klare Meldung statt Stacktrace, Server läuft weiter', { skip: process.getuid && process.getuid() === 0 ? 'root ignoriert Dateirechte' : false }, async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dp-'));
   fs.mkdirSync(path.join(dir, 'backups'));

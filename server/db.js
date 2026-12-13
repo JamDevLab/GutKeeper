@@ -16,7 +16,14 @@ function backupDir() {
         `[backup] Folder ${BACKUP_DIR_CFG} not usable (${e.code || e.message}), backups go to ${FALLBACK_DIR}. Mount a volume for ${BACKUP_DIR_CFG} (see compose/all-options.yml) or leave BACKUP_DIR unset.`);
     }
   }
-  fs.mkdirSync(FALLBACK_DIR, { recursive: true });
+  try { fs.mkdirSync(FALLBACK_DIR, { recursive: true }); } catch (e) {
+    // Datenordner selbst nicht beschreibbar (oft: von Docker als root angelegt): klare Meldung statt Stacktrace, ohne Daten geht nichts
+    if (e.code !== 'EACCES' && e.code !== 'EPERM') throw e;
+    const id = process.getuid ? `${process.getuid()}:${process.getgid()}` : '';
+    log.error(`Datenordner ${DATA_DIR} ist nicht beschreibbar${id ? ` für Benutzer ${id}` : ''}, der Server kann nicht starten. Rechte auf dem Host anpassen, z. B. sudo chown -R ${id || '1000:1000'} <Ordner auf dem Host>.`,
+      `Data folder ${DATA_DIR} is not writable${id ? ` for user ${id}` : ''}, the server cannot start. Fix the permissions on the host, e.g. sudo chown -R ${id || '1000:1000'} <folder on the host>.`);
+    process.exit(1);
+  }
   try { fs.accessSync(FALLBACK_DIR, fs.constants.W_OK); } catch { log.warn(...notWritable(FALLBACK_DIR)); }
   return FALLBACK_DIR;
 }
