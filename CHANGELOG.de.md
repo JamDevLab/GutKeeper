@@ -8,6 +8,7 @@
 - **Verlauf nur mit Einträgen:** Die Jahresübersicht mit Heatmap ist aus dem Verlauf entfernt; bei einem ganzen Jahr listet der Verlauf die Einträge, die Auswertung steht in der Statistik.
 - **Statistik:** Die Grafik zur Ø-Konsistenz beschriftet alle sieben Typen an der Achse.
 - **Rückblick-Bild „Übersicht mit Skala“:** Daten unter den Balken und weniger Zahlen an der linken Skala, damit sie nicht aneinanderstoßen.
+- **Android-Bauwerkzeuge:** Abhängigkeiten der Capacitor-CLI (`tar`, `cross-spawn`, `minimatch`) auf Versionen ohne bekannte Sicherheitslücken angehoben; die Capacitor-CLI ist jetzt eine Entwicklungsabhängigkeit. Diese Werkzeuge laufen nur beim Bauen der APK und sind nicht Teil der App.
 
 ## 1.1.0
 

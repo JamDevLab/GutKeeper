@@ -8,6 +8,7 @@
 - **History shows entries only:** the year overview with heatmap is gone from the history; for a whole year the history lists the entries, the analysis lives in Statistics.
 - **Statistics:** the average consistency chart labels all seven types on its axis.
 - **Recap image "Overview with scale":** dates under the bars, and fewer numbers on the left scale so they do not crowd.
+- **Android build tools:** updated Capacitor build dependencies (`tar`, `cross-spawn`, `minimatch`) to versions without known vulnerabilities; the Capacitor CLI is now a development dependency. These tools only run while building the APK and are not part of the app.
 
 ## 1.1.0
 
