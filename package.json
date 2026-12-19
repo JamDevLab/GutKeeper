@@ -31,6 +31,6 @@
     "start": "node --disable-warning=ExperimentalWarning server/index.js",
     "dev": "ALLOW_ANY=1 node --disable-warning=ExperimentalWarning --watch server/index.js",
     "build:static": "node tools/build-static.js",
-    "test": "node --disable-warning=ExperimentalWarning --test tests/server.test.js tests/e2ee.test.js tests/remote.test.js tests/client.test.js tests/autobackup.test.js tests/consistency.test.js tests/pdfcrypt.test.js"
+    "test": "node --disable-warning=ExperimentalWarning --test tests/server.test.js tests/e2ee.test.js tests/remote.test.js tests/client.test.js tests/autobackup.test.js tests/consistency.test.js tests/pdfcrypt.test.js tests/auth.test.js"
   }
 }

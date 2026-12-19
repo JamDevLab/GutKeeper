@@ -246,11 +246,13 @@ const resetPassword = async (id, password, temp = false) => U.setPass(id, await 
 
 // ---- Schutz vor dem Durchprobieren (je Adresse und je Konto: Verzögerung statt dauerhafter Sperre) ----
 const fails = new Map(); // Schlüssel -> { n, until, last }
+const MAX_FAILS = 20000; // wechselnde Kontonamen dürfen den Speicher nicht aufblähen
 const lockedFor = (key) => { const f = fails.get(key); return f && f.until > Date.now() ? Math.ceil((f.until - Date.now()) / 1000) : 0; };
 function recordFail(key, maxMs = 3600000) {
   const f = fails.get(key) || { n: 0, until: 0, last: 0 };
   f.n++; f.last = Date.now();
   if (f.n >= 5) f.until = Date.now() + Math.min(maxMs, 30000 * 2 ** (f.n - 5));
+  if (!fails.has(key) && fails.size >= MAX_FAILS) fails.delete(fails.keys().next().value); // ältester Eintrag zuerst
   fails.set(key, f);
 }
 const clearFails = (key) => fails.delete(key);
@@ -262,5 +264,5 @@ setInterval(() => { const now = Date.now(); for (const [k, f] of fails) if (f.un
 module.exports = {
   OWNER_NAME, setupToken: () => setupToken, issueSetupToken, logSetup, needsSetup, setupAllowed, completeSetup, verifyPassword,
   isPrivate, fromProxy, clientIp, hostAllowed, session, renewHeaders, corsOrigin, tokenFor, failKey, loginAccount, loginCookie, logoutCookie, crossSite,
-  lockedFor, recordFail, clearFails, undoFail, hashPassword, validName, validPassword, createAccount, changePassword, resetPassword, MIN_PASSWORD,
+  lockedFor, recordFail, failCount: () => fails.size, clearFails, undoFail, hashPassword, validName, validPassword, createAccount, changePassword, resetPassword, MIN_PASSWORD,
 };
