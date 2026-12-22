@@ -47,7 +47,7 @@ function applyLogin(res) {
     }
   }
   S.user = res.user || S.user;
-  S.me = { fullAccess: res.fullAccess !== false, multi: !!res.multi, pwTemp: !!res.pwTemp };
+  S.me = { fullAccess: res.fullAccess !== false, multi: !!res.multi, pwTemp: !!res.pwTemp, imgKey: res.imgKey };
   S.auth = { loggedIn: true };
   applyFlags(res);
   saveAuth(); unlock();
@@ -79,7 +79,7 @@ export async function refreshMe() {
     if (!r.ok) return;
     const me = await r.json();
     if (me.multi && S.user && me.user.id !== S.user.id) { DEV.set('session', me.user); location.reload(); return; } // Cookie gehört zu einem anderen Konto
-    S.user = me.user; S.me = { fullAccess: me.fullAccess, multi: me.multi, pwTemp: !!me.pwTemp, prefs: !!me.prefs };
+    S.user = me.user; S.me = { fullAccess: me.fullAccess, multi: me.multi, pwTemp: !!me.pwTemp, prefs: !!me.prefs, imgKey: me.imgKey };
     if (me.multi) DEV.set('session', me.user);
     applyFlags(me);
     S.e2eeServer = !!me.e2ee;

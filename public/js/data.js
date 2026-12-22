@@ -14,6 +14,7 @@ import { deleteCard } from './opt-delete.js';
 import { reportCard } from './opt-report.js';
 import { appCard, foodCard, medCard } from './opt-app.js';
 import { saveCard, remindCard, importCard, moveCard, backupWarning, backupIsDue } from './opt-backup.js';
+import { imagesCard } from './opt-images.js';
 import { storageCard, deviceCard, prefsCard } from './opt-storage.js';
 
 export function renderData() {
@@ -67,6 +68,7 @@ export function renderData() {
       [t('Einführung noch einmal zeigen'), 'einfuehrung einstieg hilfe tutorial erste schritte onboarding', 'help'],
       [t('Passwort ändern'), 'passwort aendern password anmeldung abmelden logout sitzung geraete', 'account', () => hasLogin],
       [t('App-Sperre (PIN)'), 'sperre pin lock app sperren', 'account'],
+      [t('Statistik in Home Assistant'), 'home assistant smart home dashboard bilder statistik zugang schluessel', 'account', () => !!S.me && S.me.imgKey !== undefined],
       [t('Fingerabdruck / Gesicht'), 'fingerabdruck gesicht biometrie finger face', 'account'],
       [t('Gerät wechseln'), 'geraet wechseln umziehen neues handy uebertragen datei verschluesselt', 'move', () => solo],
       [t('Verschlüsselung'), 'verschluesselung ende-zu-ende e2ee wiederherstellungscode code schluessel encryption', 'encryption', () => !solo],
@@ -103,7 +105,7 @@ export function renderData() {
     backup: [t('Sicherung und Import'), () => [saveCard(), remindCard(), importCard()]],
     app: [t('App'), () => [foodCard(), medCard(), appCard()]],
     move: [t('Gerät wechseln'), () => [moveCard()]],
-    account: [multi ? t('Konto und Sicherheit') : t('Sicherheit'), () => [...(hasLogin ? [pwTempCard(), accountCard()] : []), appLockCard(), privacyCard()]],
+    account: [multi ? t('Konto und Sicherheit') : t('Sicherheit'), () => [...(hasLogin ? [pwTempCard(), accountCard()] : []), appLockCard(), imagesCard(), privacyCard()]],
     storage: [solo ? t('Speicher') : t('Speicher und Server'), () => [S.staticBuild ? serverLinkCard() : null, solo ? null : statusCard(), storageCard(), solo ? null : prefsCard(), solo ? null : deviceCard()]],
     encryption: [t('Verschlüsselung'), () => encryptionCards()],
     users: [t('Benutzerverwaltung'), () => usersCards()],

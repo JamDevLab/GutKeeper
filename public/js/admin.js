@@ -147,7 +147,7 @@ export function passwordForm(done) {
     const res = await call('POST', '/api/account/password', { current: cur.value, next: n1.value, ...(serverConn() ? { bearer: true } : {}) });
     if (res.status === 200) {
       if (res.json.token) setServerToken(res.json.token);
-      if (S.me) S.me.pwTemp = false;
+      if (S.me) { S.me.pwTemp = false; if (S.me.imgKey) S.me.imgKey = false; } // der Server sperrt dabei auch den Bild-Zugang
       done(t('Passwort geändert. Auf anderen Geräten musst du dich neu anmelden.'), true);
     } else done(errMsg(res), false);
   });
