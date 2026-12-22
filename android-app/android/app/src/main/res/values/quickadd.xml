@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="quick_stool">Stool</string>
+    <string name="quick_desc">Buttons that open a new entry. Shows no entries.</string>
+</resources>

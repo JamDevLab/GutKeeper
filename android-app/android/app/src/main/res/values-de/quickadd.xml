@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="quick_stool">Stuhl</string>
+    <string name="quick_desc">Knöpfe, die einen neuen Eintrag öffnen. Zeigt keine Einträge an.</string>
+</resources>
