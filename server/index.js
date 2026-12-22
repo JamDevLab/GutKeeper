@@ -179,12 +179,19 @@ async function handleApi(req, res, url, ip) {
   const user = sess.user;
   for (const [k, v] of Object.entries(auth.renewHeaders(req, sess))) res.setHeader(k, v); // gleitende Sitzung: frisches Cookie bzw. Token, wenn das alte älter als ein Tag ist
   const admin = user.role === 'admin';
+  // Konto nach dem Einlesen neu laden: Während eines langsamen Uploads kann sich der Verschlüsselungs-Modus oder die Sitzung geändert haben
+  const withBody = async (fn, max) => {
+    const b = await readJson(req, max), now = U.byId(user.id);
+    if (!now || now.disabled || now.token_ver !== user.token_ver) return fail(res, 401, 'auth');
+    return fn(now, b);
+  };
+  const convert = (on) => withBody((u, b) => { const r = e2ee.convert(u, on, b); return r.error ? fail(res, 409, r.error) : sendJson(res, r); }, 40_000_000);
   const needAdmin = () => (admin ? null : fail(res, 403, 'admin'));
   const needFull = () => (!admin ? fail(res, 403, 'admin') : fullAccess() ? null : fail(res, 403, 'no-full-access'));
 
   // ---- Eigenes Konto ----
   if (p === '/api/me' && req.method === 'GET') return sendJson(res, meInfo(user));
-  if (p === '/api/sync' && req.method === 'POST') return sendJson(res, sync(user, await readJson(req)));
+  if (p === '/api/sync' && req.method === 'POST') return withBody((u, b) => sendJson(res, sync(u, b)));
   if (p === '/api/wipe' && req.method === 'POST') return sendJson(res, wipe(user));
   if (p === '/api/settings' && req.method === 'POST') { // Einstellungen des Kontos (bisher: Essen aufzeichnen)
     const b = await readJson(req);
@@ -232,10 +239,10 @@ async function handleApi(req, res, url, ip) {
   }
   if (p === '/api/foods' && req.method === 'GET') return sendJson(res, { foods: qf.exportClean.all(user.id) }); // alle aktiven Essens-Einträge (für die Umstellung der Verschlüsselung)
   // ---- Ende-zu-Ende-Verschlüsselung (optional): Schlüsselbund abrufen, ein- und ausschalten, Code erneuern ----
-  if (p === '/api/e2ee' && req.method === 'GET') return sendJson(res, { e2ee: !!user.e2ee, key: user.e2ee ? user.e2ee_key : '' });
-  if (p === '/api/e2ee/enable' && req.method === 'POST') { const r = e2ee.convert(user, true, await readJson(req, 40_000_000)); return r.error ? fail(res, 409, r.error) : sendJson(res, r); }
-  if (p === '/api/e2ee/disable' && req.method === 'POST') { const r = e2ee.convert(user, false, await readJson(req, 40_000_000)); return r.error ? fail(res, 409, r.error) : sendJson(res, r); }
-  if (p === '/api/e2ee/key' && req.method === 'POST') { const b = await readJson(req); const r = e2ee.replaceKey(user, b.key); return r.error ? fail(res, 409, r.error) : sendJson(res, r); }
+  if (p === '/api/e2ee' && req.method === 'GET') return sendJson(res, { e2ee: !!user.e2ee, key: user.e2ee ? user.e2ee_key : '', ...e2ee.counters(user.id) });
+  if (p === '/api/e2ee/enable' && req.method === 'POST') return convert(true);
+  if (p === '/api/e2ee/disable' && req.method === 'POST') return convert(false);
+  if (p === '/api/e2ee/key' && req.method === 'POST') return withBody((u, b) => { const r = e2ee.replaceKey(u, b.key); return r.error ? fail(res, 409, r.error) : sendJson(res, r); });
   if (p === '/api/storage') return sendJson(res, storageInfo(user, admin && fullAccess()));
   if (p === '/api/export.csv') {
     if (user.e2ee) return fail(res, 409, 'e2ee'); // der Server kann verschlüsselte Einträge nicht lesen: Export in der App

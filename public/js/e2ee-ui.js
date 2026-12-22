@@ -24,8 +24,11 @@ function errText(r) {
 
 // Alle Zeilen des Kontos vom Server (Einträge und Essen)
 async function fetchAll() {
-  const e = await call('GET', '/api/entries'), f = await call('GET', '/api/foods');
-  return e.status === 200 && f.status === 200 ? { entries: e.json.entries, foods: f.json.foods } : null;
+  // Zähler VOR den Einträgen holen: Ändert ein anderes Gerät danach etwas, lehnt der Server die Umstellung ab
+  const c = await call('GET', '/api/e2ee'), e = await call('GET', '/api/entries'), f = await call('GET', '/api/foods');
+  if (c.status !== 200 || e.status !== 200 || f.status !== 200) return null;
+  const base = Number.isInteger(c.json.seq) ? { seq: c.json.seq, foodSeq: c.json.foodSeq } : undefined; // ältere Server kennen das nicht
+  return { base, entries: e.json.entries, foods: f.json.foods };
 }
 
 // Abgleichen und prüfen, dass nichts mehr aussteht (sonst fehlen Änderungen beim Umstellen)
@@ -81,7 +84,7 @@ export async function enableFlow() {
     const key = await importKey(raw);
     const entries = await Promise.all(all.entries.map((e) => sealRow('e', e, key)));
     const foods = await Promise.all(all.foods.map((f) => sealRow('f', f, key)));
-    const r = await call('POST', '/api/e2ee/enable', { key: await wrapDataKey(raw, code.bytes), entries, foods, purgeBackups: res.purge });
+    const r = await call('POST', '/api/e2ee/enable', { key: await wrapDataKey(raw, code.bytes), entries, foods, base: all.base, purgeBackups: res.purge });
     res.close();
     if (r.status !== 200) { done(errText(r)); return; }
     await vault.setDataKey(raw);
@@ -106,7 +109,7 @@ async function disableFlow() {
     if (!all) { done(t('Server nicht erreichbar.')); return; }
     const [e, f] = await Promise.all([decodeRows('e', all.entries), decodeRows('f', all.foods)]);
     if (e.failed || f.failed) { done(t('{n} Einträge lassen sich nicht entschlüsseln. Zur Sicherheit wurde nichts geändert.', { n: e.failed + f.failed })); return; }
-    const r = await call('POST', '/api/e2ee/disable', { entries: e.rows, foods: f.rows });
+    const r = await call('POST', '/api/e2ee/disable', { entries: e.rows, foods: f.rows, base: all.base });
     if (r.status !== 200) { done(errText(r)); return; }
     await vault.clearDataKey();
     S.dataKey = null; S.e2eeServer = false; S.needKey = false; S.seq = 0; S.foodSeq = 0; persist(); persistFoods();

@@ -13,6 +13,9 @@ function validKey(key) {
 const idsOf = (stmt, uid) => new Set(stmt.all(uid).map((r) => r.id));
 const covers = (have, rows) => { const got = new Set(rows.filter((r) => !r.deleted).map((r) => r.id)); for (const id of have) if (!got.has(id)) return false; return true; };
 
+// Änderungszähler des Kontos: Das Gerät holt sie vor dem Laden der Einträge und schickt sie beim Umstellen als „base“ mit
+const counters = (uid) => ({ seq: q.maxSeq.get(uid).m, foodSeq: qf.maxSeq.get(uid).m });
+
 // Wandelt alle Einträge und das Essen eines Kontos um. toE2ee = true: Klartext → Chiffretext, false: zurück.
 // Der Upload muss ALLE aktiven Zeilen des Kontos enthalten, sonst wird nichts geändert (so geht nichts verloren).
 function convert(user, toE2ee, body) {
@@ -24,11 +27,14 @@ function convert(user, toE2ee, body) {
   for (const raw of body.foods) { const f = cleanFood(raw); if (!f || !!f.blob !== toE2ee) return { error: 'format' }; foods.push(f); }
   const uid = user.id;
   if (!covers(idsOf(q.ids, uid), entries) || !covers(idsOf(qf.ids, uid), foods)) return { error: 'incomplete' };
+  // Seit dem Laden hat ein anderes Gerät etwas geändert: Der Upload ist veraltet. Ältere Apps senden kein „base“.
+  const at = counters(uid);
+  if (body.base && (body.base.seq !== at.seq || body.base.foodSeq !== at.foodSeq)) return { error: 'incomplete' };
   let seq = 0, fseq = 0;
   db.exec('BEGIN');
   try {
     // neue Zähler beginnen oberhalb der alten, damit jedes Gerät beim nächsten Abgleich alle Zeilen neu bekommt
-    seq = q.maxSeq.get(uid).m; fseq = qf.maxSeq.get(uid).m;
+    seq = at.seq; fseq = at.foodSeq;
     q.wipe.run(uid); qf.wipe.run(uid);
     for (const e of entries) q.upsert.run({ user_id: uid, ...e, seq: ++seq });
     for (const f of foods) qf.upsert.run({ user_id: uid, ...f, seq: ++fseq });
@@ -52,4 +58,4 @@ function replaceKey(user, key) {
   return { ok: true };
 }
 
-module.exports = { convert, replaceKey };
+module.exports = { counters, convert, replaceKey };

@@ -3,6 +3,7 @@
 const { test, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
+const http = require('node:http');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -172,4 +173,58 @@ test('Server: Datenbanken ohne Verschlüsselungsspalten werden beim Start ergän
   const cols = (t) => d.prepare(`PRAGMA table_info(${t})`).all().map((x) => x.name);
   assert.ok(cols('entries').includes('blob') && cols('foods').includes('blob') && cols('users').includes('e2ee') && cols('users').includes('e2ee_key'));
   d.close(); fs.rmSync(dir, { recursive: true, force: true });
+});
+
+// POST, dessen Body erst nach go() vollständig ankommt (Gerät mit langsamer Verbindung)
+function slowPost(base, url, body) {
+  const s = JSON.stringify(body), u = new URL(base + url);
+  let req;
+  const done = new Promise((resolve, reject) => {
+    req = http.request({ host: u.hostname, port: u.port, path: u.pathname, method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(s) } }, (m) => {
+      let t = ''; m.on('data', (d) => { t += d; }); m.on('end', () => resolve({ status: m.statusCode, json: JSON.parse(t) }));
+    });
+    req.on('error', reject);
+    req.write(s.slice(0, 5));
+  });
+  return { done, go: () => req.end(s.slice(5)) };
+}
+
+test('Server: ein beim Umstellen noch laufender Abgleich schreibt keinen Klartext ins verschlüsselte Konto', async () => {
+  const c = await loadCipher(), s = await start(), call = api(s.base);
+  const raw = c.newDataKeyBytes(), key = await c.importKey(raw), bundle = await c.wrapDataKey(raw, c.newRecoveryCode().bytes);
+  const e1 = entry('eintrag-0001');
+  await call('POST', '/api/sync', { since: 0, changes: [e1] });
+  const late = slowPost(s.base, '/api/sync', { since: 0, changes: [entry('eintrag-0002')] });
+  const twice = slowPost(s.base, '/api/e2ee/enable', { key: bundle, entries: [await c.sealRow('e', e1, key)], foods: [] });
+  await new Promise((r) => setTimeout(r, 200)); // beide Anfragen warten im Server auf ihren Body
+  assert.equal((await call('POST', '/api/e2ee/enable', { key: bundle, entries: [await c.sealRow('e', e1, key)], foods: [] })).status, 200);
+  late.go(); twice.go();
+  assert.equal((await late.done).json.mode, true, 'das Gerät erfährt vom neuen Modus');
+  assert.equal((await twice.done).json.error, 'state', 'zweites Einschalten überschreibt den Schlüssel nicht');
+  const rows = (await call('GET', '/api/entries')).json.entries;
+  assert.deepEqual(rows.map((e) => e.id), ['eintrag-0001']);
+  assert.ok(rows.every((e) => e.blob && !e.note));
+});
+
+test('Server: Änderungen anderer Geräte während der Umstellung gehen nicht verloren', async () => {
+  const c = await loadCipher(), s = await start(), call = api(s.base);
+  const raw = c.newDataKeyBytes(), key = await c.importKey(raw), bundle = await c.wrapDataKey(raw, c.newRecoveryCode().bytes);
+  const e1 = entry('eintrag-0001'), f1 = food('essen-00001', 'Pizza');
+  await call('POST', '/api/sync', { since: 0, foodSince: 0, changes: [e1], foodChanges: [f1] });
+  const base = async () => { const { seq, foodSeq } = (await call('GET', '/api/e2ee')).json; return { seq, foodSeq }; };
+  const up = async (e, f) => ({ key: bundle, entries: [await c.sealRow('e', e, key)], foods: [await c.sealRow('f', f, key)] });
+
+  const old = await base();
+  const e2 = { ...e1, note: 'auf Gerät B geändert', updated_at: e1.updated_at + 1 };
+  await call('POST', '/api/sync', { since: 0, changes: [e2] });
+  assert.equal((await call('POST', '/api/e2ee/enable', { ...await up(e1, f1), base: old })).json.error, 'incomplete');
+  const mid = await base();
+  const f2 = { ...f1, text: 'Pasta', updated_at: f1.updated_at + 1 };
+  await call('POST', '/api/sync', { since: 0, foodSince: 0, changes: [], foodChanges: [f2] });
+  assert.equal((await call('POST', '/api/e2ee/enable', { ...await up(e2, f1), base: mid })).json.error, 'incomplete', 'auch beim Essen');
+  assert.equal((await call('GET', '/api/entries')).json.entries[0].note, 'auf Gerät B geändert');
+
+  assert.equal((await call('POST', '/api/e2ee/enable', { ...await up(e2, f2), base: await base() })).status, 200);
+  assert.equal((await call('POST', '/api/e2ee/disable', { entries: [e2], foods: [f2], base: old })).json.error, 'incomplete', 'auch beim Ausschalten');
+  assert.equal((await call('POST', '/api/e2ee/disable', { entries: [e2], foods: [f2], base: await base() })).status, 200);
 });

@@ -107,10 +107,11 @@ async function restoreFrom(file, uid) {
     if (has('foods')) foodRows = hasUser('foods') ? src.prepare('SELECT * FROM foods WHERE user_id = ?').all(uid) : src.prepare('SELECT * FROM foods').all();
   } finally { src.close(); }
   // Backups gehören zu dem Modus, in dem sie entstanden sind: Klartext-Zeilen passen nicht in ein verschlüsseltes Konto und umgekehrt
-  const target = U.byId(uid), want = !!(target && target.e2ee);
-  if (rows.some((r) => !!r.blob !== want) || (foodRows && foodRows.some((r) => !!r.blob !== want))) return { error: 'mode' };
+  const wrongMode = () => { const u = U.byId(uid), want = !!(u && u.e2ee); return [...rows, ...(foodRows || [])].some((r) => !!r.blob !== want); };
+  if (wrongMode()) return { error: 'mode' };
   if (!rows.length) return { error: 'no-data' }; // nichts für dieses Konto im Backup: nicht versehentlich leeren
   await makeBackup('vor-restore'); // Sicherungspunkt vom aktuellen Stand
+  if (wrongMode()) return { error: 'mode' }; // während des Wartens umgestellt
   db.exec('BEGIN');
   try {
     q.wipe.run(uid);
