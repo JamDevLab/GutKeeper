@@ -94,7 +94,7 @@ All settings are environment variables (see [`.env.example`](../.env.example)). 
 | `PUID` / `PGID` | `1000` | User/group ID of the container. |
 | `MULTIUSER` | `0` | `1` = multiple accounts with name + password (see [Multiple accounts](#multiple-accounts-optional)). `0` = one person, password only. The password is set in the app on first start, not in `.env`. |
 | `FOOD_DEFAULT` | `0` | Default for "Log food" (everyone can change it). |
-| `ONBOARDING` | `1` | Guided first-run dialog after the first login, `0` = off. It asks for appearance, food, app lock, encryption and backups (once per account and device, every step can be skipped or revisited with "Back"; the last page summarizes what was set and where to change it later in Settings). For the serverless version/APK this is set at build time: `ONBOARDING=0 npm run build:static` turns it off. |
+| `ONBOARDING` | `1` | Guided first-run dialog after the first login, `0` = off. It explains the app and asks for language, appearance, food and medication, app lock, encryption, settings sync and backups (once per account and device, every step can be skipped or revisited with "Back"; the last page summarizes what was set and where to change it later in Settings). It can be opened again under *Settings → About*. For the serverless version/APK this is set at build time: `ONBOARDING=0 npm run build:static` turns it off. |
 | `ADMIN_FULL_ACCESS` | `1` | Multi-user only: the admin may use backups and full export (`0` = manage accounts only; an admin can still reset passwords, see [Security](DATA.md#security-and-privacy)). |
 | `SESSION_SECRET` | *(empty)* | Optional: fixed key for the sign-in cookies; otherwise it lives in `data/session.key` (not in the backups). |
 | `NO_AUTH` | – | `1` = server without any sign-in, **for local tests only** (e.g. development, automated tests). Not for operation; has no effect with `MULTIUSER=1`. |
@@ -113,12 +113,24 @@ All settings are environment variables (see [`.env.example`](../.env.example)). 
 
 Logging food is off by default (default for all accounts: `FOOD_DEFAULT=1`). Turn it on under **Settings → App → Log food**. With a server the setting applies to all devices that access the server (without a server only to this device). Turning it off only hides it and deletes nothing.
 
-- Logging: a small icon-only button (toilet | fork) at the top right switches between stool and food. With touch you can also swipe (left = food, right = stool). For food you enter the meal (suggested by time of day), a short text and, if needed, date/time. Recently eaten foods are offered as quick picks.
+- Logging: a small icon-only button (toilet | fork, plus a pill if medication is on) at the top right switches between the types of entry. With touch you can also swipe (left = next, right = previous). For food you enter the meal (suggested by time of day), a short text and, if needed, date/time. Recently eaten foods are offered as quick picks.
 - History: tapping an entry opens a detail view. For a stool entry it shows the food before (window of 12/24/48/72 h, with "5 h before"); for a food entry it shows the entries afterwards. The pencil at the top right opens the edit window; editing and deleting still work by swiping. The filter *Stool | Both | Food* shows both in one list.
 - Data: food lives in its own table (`foods`) in the same database file, so backups and restore stay consistent. It syncs between devices like stool. *Delete all data* removes food too; *Delete food data* removes only food. The JSON backup includes food; in addition it can be exported and imported separately as its own CSV file (*Settings → Backup and import → Food (CSV)*: date, time, meal, food). The import recognizes food CSV automatically.
 - Limits: no photos and no analysis of "triggers" (the app only shows, it does not interpret). Statistics and CSV do not include food yet; the PDF report includes it on request.
 
 ![Food: logging, history and detail view](screenshots/en/uebersicht-essen.png)
+
+### Medication (optional)
+
+Off by default. Turn it on under **Settings → App → Track medication**; like food, it applies to the whole account and turning it off deletes nothing.
+
+- Logging: name and dose in one text field (e.g. "ibuprofen 400 mg"), date and time as usual. Press and hold a suggestion to pin it.
+- History: the view has an extra choice *Medication*. The detail view of a stool entry lists the medication taken before it.
+- PDF report: tick "Include medication" when creating it. The short report shows one line per medication with count and period, the other two list every intake.
+- Data: medication is stored in the food table, so sync, end-to-end encryption and backups work the same way. There is a separate CSV file (date, time, medication). *Delete medication* removes only the medication.
+- Limits: the app does not remind you to take anything and does not check doses or interactions.
+
+Update the server and all devices to 1.3.0 before you use it: older versions do not know medication and show it as food.
 
 Meal times: which meal is preselected in the *Food* tab depends on the time of day. You can change the times for all accounts in the file `data/settings.json` (restart the container after saving):
 
@@ -148,7 +160,7 @@ By default GutKeeper is meant for one person. With `MULTIUSER=1` every person ge
 - Admin: under *Settings → User management* you create accounts, disable them, reset passwords and delete accounts (confirmed by typing the name). The last admin is protected. The original first account can be deleted too; the server does not depend on a particular account ID. The admin sees no entries of other people in the app.
 - Temporary password: the admin knows the password of an account they created or reset (also via `reset-password`). Until the person changes it, the app shows a hint under *Settings → Account and security* ( with a button that jumps to the "Change password" form) and, if the guided setup is not turned off (`ONBOARDING=0`), a first step "Set your own password". Once the person changes it themselves the hint disappears. `/api/me` and sign-in report `pwTemp` for this. The account created during setup is never temporary.
 - Passwords: at least 8 characters, stored as a scrypt hash. Everyone signs in once on each device with name and password and then stays signed in (see [Security and privacy](DATA.md#security-and-privacy)); a local PIN for the device is optional. Everyone changes their own password under *Settings → Account and security*; this signs out the other devices. Wrong attempts are slowed down per address and per account.
-- Log food is a per-account setting; `FOOD_DEFAULT=1` sets the default for everyone who has not changed it.
+- Log food, medication and settings sync are per-account settings; `FOOD_DEFAULT=1` sets the default for everyone who has not changed it.
 - Backups and full export (admin): under *Settings → Administration* you can create backups, download them (also encrypted with a password), restore them for a single account, and export the data of one or all accounts (optionally encrypted). With `ADMIN_FULL_ACCESS=0` this is disabled and the admin only manages accounts. For real separation, run one container per person.
 - Encrypted files (`*.enc.json`, AES-256-GCM, key via PBKDF2) can be opened on import in the app. Decrypt an encrypted database backup on the server: `docker compose exec gutkeeper node server/cli.js decrypt FILE OUTPUT`. The password cannot be recovered.
 - Forgot the password (admin): `docker compose exec gutkeeper node server/cli.js reset-password NAME [NEW_PASSWORD]` (without a password argument the command reads it from standard input; in single-user mode without a name: `reset-password [NEW_PASSWORD]`; more commands: `list-users`, `logout-all [NAME]` signs out all sessions of an account, `delete-user NAME` deletes an account with its data (not the last admin and not the last account), `decrypt`).

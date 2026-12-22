@@ -1,6 +1,6 @@
 {
   "name": "gutkeeper-app",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "description": "Android-Hülle (Capacitor) für GutKeeper; gebaut mit node tools/build-apk.js",
   "license": "AGPL-3.0-only",
   "dependencies": {

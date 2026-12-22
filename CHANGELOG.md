@@ -2,6 +2,17 @@
 
 **English** · [Deutsch](CHANGELOG.de.md)
 
+## 1.3.0
+
+Update the server and all devices before you turn on medication or settings sync. Older versions show medication as food.
+
+- **Medication** (optional, off by default): log what you took and the dose, with suggestions and pinned entries. It has its own view in the history, appears before a stool entry in the detail view and can go into the PDF report. JSON backups include it, and there is a separate CSV file.
+- **Settings sync** (optional, off by default): share tags, pinned entries, view settings, the note for the doctor and the PDF details between the devices of an account. With end-to-end encryption this data is encrypted too. PIN, fingerprint, backup password, appearance and language stay on the device.
+- **Android widget and icon menu:** buttons for a new entry on the home screen and when you press and hold the app icon. They show only what is turned on, and never any entries. The installed web app has the icon menu too (where the system supports it).
+- **First-run dialog:** a short overview of the app, importing a backup or connecting to a server right away, food and medication in one step, and a progress bar. You can open it again under *Settings → About*.
+- **Typing is no longer interrupted:** a background sync could close the keyboard while you were writing a note or searching.
+- **Signing out of a server with several accounts** (Android and serverless app): tags, pinned food and the note for the doctor are kept when you disconnect.
+
 ## 1.2.1
 
 Security and bug fixes. Updating is recommended if you use GutKeeper over http or with end-to-end encryption.

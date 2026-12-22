@@ -2,6 +2,17 @@
 
 [English](CHANGELOG.md) · **Deutsch**
 
+## 1.3.0
+
+Aktualisiere den Server und alle Geräte, bevor du Medikamente oder den Einstellungs-Abgleich einschaltest. Ältere Versionen zeigen Medikamente als Essen an.
+
+- **Medikamente** (optional, standardmäßig aus): Einnahmen mit Name und Dosis eintragen, mit Vorschlägen und angehefteten Einträgen. Sie haben im Verlauf eine eigene Ansicht, stehen in der Detailansicht vor einem Stuhl-Eintrag und lassen sich in den PDF-Bericht aufnehmen. JSON-Backups enthalten sie, dazu gibt es eine eigene CSV-Datei.
+- **Einstellungen abgleichen** (optional, standardmäßig aus): Schlagwörter, angeheftete Einträge, Ansichtseinstellungen, die Notiz für die Arztpraxis und die PDF-Angaben gelten für alle Geräte eines Kontos. Mit Ende-zu-Ende-Verschlüsselung sind auch diese Daten verschlüsselt. PIN, Fingerabdruck, Backup-Passwort, Darstellung und Sprache bleiben auf dem Gerät.
+- **Android-Widget und Icon-Menü:** Knöpfe für einen neuen Eintrag auf dem Startbildschirm und bei langem Druck auf das App-Icon. Sie zeigen nur, was eingeschaltet ist, und nie Einträge. Die installierte Web-App hat das Icon-Menü ebenfalls (wo das System es unterstützt).
+- **Geführter Einstieg:** kurzer Überblick über die App, gleich ein Backup einlesen oder einen Server verbinden, Essen und Medikamente in einem Schritt und ein Fortschrittsbalken. Unter *Optionen → Über* lässt er sich noch einmal öffnen.
+- **Tippen wird nicht mehr unterbrochen:** Ein Abgleich im Hintergrund konnte die Tastatur schließen, während du eine Notiz geschrieben oder gesucht hast.
+- **Trennen von einem Server mit mehreren Konten** (Android-App und serverlose App): Schlagwörter, angeheftete Speisen und die Notiz für die Arztpraxis bleiben dabei erhalten.
+
 ## 1.2.1
 
 Sicherheits- und Fehlerkorrekturen. Das Update ist empfohlen, wenn du GutKeeper über http oder mit Ende-zu-Ende-Verschlüsselung nutzt.
