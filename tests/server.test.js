@@ -989,11 +989,12 @@ test('Vorläufiges Passwort: Einzelnutzer-Betrieb kennt es nicht; ältere Datenb
   await s.stop();
   await new Promise((r) => setTimeout(r, 300));
   const db = new DatabaseSync(path.join(s.dir, 'gutkeeper.db'));
-  db.exec('ALTER TABLE users DROP COLUMN pw_temp'); // Stand vor dieser Änderung
+  for (const col of ['pw_temp', 'med', 'prefs', 'prefs_rev']) db.exec(`ALTER TABLE users DROP COLUMN ${col}`); // Stand älterer Versionen
   db.close();
   const m = await start({ MULTIUSER: '1' }, s.dir);
   const c = client(m.base), bob = client(m.base);
   assert.equal((await c.post('/api/login', { name: 'chef', password: PW })).json.pwTemp, false);
+  assert.equal((await c.post('/api/settings', { med: true, prefs: true })).json.prefs, true, 'nachgerüstete Spalten sind benutzbar');
   assert.equal((await c.post('/api/admin/users', { name: 'bob', password: 'Start-Passwort-1' })).status, 200);
   assert.equal((await bob.post('/api/login', { name: 'bob', password: 'Start-Passwort-1' })).json.pwTemp, true);
   await m.stop();
@@ -1086,4 +1087,44 @@ test('Backup-Ordner nicht beschreibbar (z. B. von Docker als root angelegt): kla
     assert.doesNotMatch(s.log(), /Backup fehlgeschlagen|ERR_SQLITE_ERROR/, 'kein Stacktrace');
     await s.stop();
   } finally { fs.chmodSync(path.join(dir, 'backups'), 0o755); }
+});
+
+// ---- Medikamente und abgeglichene Einstellungen ----
+test('Medikamente: aus, bis das Konto sie einschaltet; reisen als Mahlzeit 6 im Abgleich mit', async () => {
+  const s = await start(); const c = client(s.base);
+  assert.equal((await c.get('/api/me')).json.med, false);
+  const on = (await c.post('/api/settings', { med: true })).json;
+  assert.equal(on.med, true); assert.equal(on.food, false, 'Essen bleibt davon unberührt');
+  const r = (await c.post('/api/sync', { since: 0, foodSince: 0, foodChanges: [{ ...food('med-0001', 'Ibuprofen 400 mg'), meal: 6 }, { ...food('med-0002', 'x'), meal: 7 }] })).json;
+  assert.equal(r.med, true);
+  assert.deepEqual(r.foodChanges.map((f) => [f.id, f.meal]).sort(), [['med-0001', 6], ['med-0002', 0]]);
+});
+
+test('Einstellungen abgleichen: aus ohne Zustimmung, Konflikte über rev, Ausschalten löscht', async () => {
+  const s = await start(); const c = client(s.base);
+  const sync = async (prefs) => (await c.post('/api/sync', { since: 0, prefs })).json.prefs;
+  const stored = () => { const d = new DatabaseSync(path.join(s.dir, 'gutkeeper.db')); const v = d.prepare('SELECT prefs FROM users WHERE id = 1').get().prefs; d.close(); return v; };
+  assert.equal(await sync({ rev: 0, data: '{"a":1}' }), null);
+  assert.equal(stored(), null, 'ohne Einschalten wird nichts gespeichert');
+  assert.equal((await c.post('/api/settings', { prefs: true })).json.prefs, true);
+  const first = await sync({ rev: 0 });
+  assert.equal(first.data, '');
+  assert.deepEqual(await sync({ rev: first.rev, data: '{"a":1}' }), { rev: first.rev + 1 });
+  assert.deepEqual(await sync({ rev: first.rev, data: '{"a":2}' }), { rev: first.rev + 1, data: '{"a":1}' }, 'veralteter Stand überschreibt nichts');
+  assert.deepEqual(await sync({ rev: first.rev + 1 }), { rev: first.rev + 1 }, 'nichts Neues');
+  for (const bad of ['kein json', '[1]', '', 5, '{"x":"' + 'y'.repeat(100_001) + '"}']) assert.deepEqual(await sync({ rev: first.rev + 1, data: bad }), { rev: first.rev + 1 });
+  assert.equal(stored(), '{"a":1}');
+  assert.deepEqual(await sync(undefined), { rev: first.rev + 1 }, 'ältere App ohne das Feld');
+  await c.post('/api/settings', { prefs: true });
+  assert.equal(stored(), '{"a":1}', 'erneutes Einschalten leert nichts');
+  await c.post('/api/settings', { prefs: false });
+  assert.equal(stored(), null);
+  assert.equal(await sync({ rev: first.rev + 1 }), null);
+});
+
+test('Icon-Menü der Web-App: Kurzbefehle im Manifest je Sprache', async () => {
+  const s = await start();
+  const names = async (l) => (await (await fetch(s.base + '/manifest.webmanifest', { headers: { 'Accept-Language': l } })).json()).shortcuts.map((x) => [x.name, x.url]);
+  assert.deepEqual(await names('de'), [['Stuhl', '/?add=stool'], ['Essen', '/?add=food']]);
+  assert.deepEqual(await names('en'), [['Stool', '/?add=stool'], ['Food', '/?add=food']]);
 });

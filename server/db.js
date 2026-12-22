@@ -55,6 +55,9 @@ function createTables() {
       role       TEXT NOT NULL DEFAULT 'user', -- admin | user
       disabled   INTEGER NOT NULL DEFAULT 0,
       food       INTEGER,                    -- „Essen aufzeichnen“: NULL = Voreinstellung (FOOD_DEFAULT)
+      med        INTEGER,                    -- „Medikamente aufzeichnen“: NULL/0 = aus
+      prefs      TEXT,                       -- abgeglichene Einstellungen (JSON bzw. Chiffretext): NULL = ausgeschaltet, '' = noch leer
+      prefs_rev  INTEGER NOT NULL DEFAULT 0, -- Änderungszähler dazu
       epoch      TEXT NOT NULL,              -- ändert sich bei „Alle Daten löschen“/Wiederherstellen dieses Kontos
       token_ver  INTEGER NOT NULL DEFAULT 1, -- erhöhen = alle Sitzungen dieses Kontos ungültig
       e2ee       INTEGER NOT NULL DEFAULT 0, -- 1 = Einträge liegen nur verschlüsselt auf dem Server
@@ -90,7 +93,7 @@ function createTables() {
       id         TEXT NOT NULL,
       date       TEXT NOT NULL,
       time       TEXT NOT NULL,
-      meal       INTEGER NOT NULL DEFAULT 0, -- 0 ohne Angabe, 1 Frühstück, 2 Mittagessen, 3 Abendessen, 4 Snack, 5 Getränk
+      meal       INTEGER NOT NULL DEFAULT 0, -- 0 ohne Angabe, 1 Frühstück, 2 Mittagessen, 3 Abendessen, 4 Snack, 5 Getränk, 6 Medikament
       text       TEXT NOT NULL DEFAULT '',   -- grobe Beschreibung (max. 200 Zeichen)
       updated_at INTEGER NOT NULL,
       deleted    INTEGER NOT NULL DEFAULT 0,
@@ -111,9 +114,12 @@ function ensureOwner() {
   db.prepare("INSERT INTO users (name, pass, role, disabled, food, epoch, token_ver, created_at) VALUES (?, '', 'admin', 0, NULL, ?, 1, ?)").run(PLACEHOLDER, newEpoch(), Date.now());
 }
 
-// Ältere Datenbanken haben die Spalte pw_temp noch nicht (CREATE TABLE IF NOT EXISTS ergänzt sie nicht): einmalig nachrüsten
+// Ältere Datenbanken haben diese Spalten noch nicht (CREATE TABLE IF NOT EXISTS ergänzt sie nicht): einmalig nachrüsten
 function addMissingColumns() {
-  if (!db.prepare('PRAGMA table_info(users)').all().some((c) => c.name === 'pw_temp')) db.exec('ALTER TABLE users ADD COLUMN pw_temp INTEGER NOT NULL DEFAULT 0');
+  const have = new Set(db.prepare('PRAGMA table_info(users)').all().map((c) => c.name));
+  for (const [name, type] of [['pw_temp', 'INTEGER NOT NULL DEFAULT 0'], ['med', 'INTEGER'], ['prefs', 'TEXT'], ['prefs_rev', 'INTEGER NOT NULL DEFAULT 0']]) {
+    if (!have.has(name)) db.exec(`ALTER TABLE users ADD COLUMN ${name} ${type}`);
+  }
 }
 
 createTables();
@@ -133,12 +139,15 @@ const uq = {
   named: prep("SELECT 1 FROM users WHERE pass != '' AND name != '_owner' LIMIT 1"), // gibt es ein eingerichtetes Konto mit eigenem Namen?
   pending: prep("SELECT id FROM users WHERE pass = '' OR name = '_owner' ORDER BY id LIMIT 1"), // Platzhalter, der noch eingerichtet werden muss
   claim: prep("UPDATE users SET name = ?, pass = ?, role = 'admin', disabled = 0, pw_temp = 0, token_ver = token_ver + 1 WHERE id = ?"),
-  resetOwner: prep("UPDATE users SET name = '_owner', pass = '', role = 'admin', disabled = 0, pw_temp = 0, food = NULL, epoch = ?, token_ver = token_ver + 1, e2ee = 0, e2ee_key = '' WHERE id = ?"),
+  resetOwner: prep("UPDATE users SET name = '_owner', pass = '', role = 'admin', disabled = 0, pw_temp = 0, food = NULL, med = NULL, prefs = NULL, epoch = ?, token_ver = token_ver + 1, e2ee = 0, e2ee_key = '' WHERE id = ?"),
   insertPlaceholder: prep("INSERT INTO users (name, pass, role, disabled, food, epoch, token_ver, created_at) VALUES ('_owner', '', 'admin', 0, NULL, ?, 1, ?)"),
   setRole: prep('UPDATE users SET role = ? WHERE id = ?'),
   setDisabled: prep('UPDATE users SET disabled = ?, token_ver = token_ver + 1 WHERE id = ?'),
   setPass: prep('UPDATE users SET pass = ?, pw_temp = ?, token_ver = token_ver + 1 WHERE id = ?'),
   setFood: prep('UPDATE users SET food = ? WHERE id = ?'),
+  setMed: prep('UPDATE users SET med = ? WHERE id = ?'),
+  setPrefs: prep('UPDATE users SET prefs = ?, prefs_rev = prefs_rev + 1 WHERE id = ?'),
+  emptyPrefs: prep("UPDATE users SET prefs = '', prefs_rev = prefs_rev + 1 WHERE id = ? AND prefs IS NOT NULL"),
   bumpTokenVer: prep('UPDATE users SET token_ver = token_ver + 1 WHERE id = ?'),
   setE2ee: prep('UPDATE users SET e2ee = ?, e2ee_key = ? WHERE id = ?'),
   setEpoch: prep('UPDATE users SET epoch = ? WHERE id = ?'),
@@ -166,6 +175,9 @@ const U = {
   setPass: (id, pass, temp = false) => uq.setPass.run(pass, temp ? 1 : 0, id), // temp: vom Admin vergeben (true) oder selbst gewählt (false)
   bumpTokenVer: (id) => uq.bumpTokenVer.run(id),
   setFood: (id, v) => uq.setFood.run(v ? 1 : 0, id),
+  setMed: (id, v) => uq.setMed.run(v ? 1 : 0, id),
+  setPrefs: (id, v) => uq.setPrefs.run(v, id), // null = ausschalten und löschen
+  emptyPrefs: (id) => uq.emptyPrefs.run(id),
   setE2ee: (id, on, key) => uq.setE2ee.run(on ? 1 : 0, on ? String(key) : '', id),
   rotateEpoch: (id) => { const e = newEpoch(); uq.setEpoch.run(e, id); return e; },
   activeAdmins: () => uq.admins.get().c,
@@ -226,7 +238,7 @@ function cleanFood(e) {
   }
   return {
     id: e.id, date: e.date, time: e.time, blob: '',
-    meal: int(e.meal, 0, 5, 0),
+    meal: int(e.meal, 0, 6, 0),
     text: typeof e.text === 'string' ? e.text.replace(/\s+/g, ' ').trim().slice(0, 200) : '',
     updated_at: stamp(e.updated_at),
     deleted: int(e.deleted, 0, 1, 0),

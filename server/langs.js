@@ -36,4 +36,8 @@ function pick(header, codes) {
   return hit ? hit.c : 'en';
 }
 
-module.exports = { languages, strings, translate, pick };
+// Icon-Menü der installierten Web-App (langer Druck auf Android, Rechtsklick am PC); quickadd.js wertet ?add= aus
+const shortcuts = (publicDir, code, base, icon) => JSON.stringify([['stool', 'Stuhl'], ['food', 'Essen']]
+  .map(([mode, de]) => ({ name: translate(publicDir, code, de), url: `${base}?add=${mode}`, icons: [{ src: icon, sizes: '192x192', type: 'image/png' }] })));
+
+module.exports = { languages, strings, translate, pick, shortcuts };

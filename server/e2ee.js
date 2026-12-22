@@ -39,6 +39,7 @@ function convert(user, toE2ee, body) {
     for (const e of entries) q.upsert.run({ user_id: uid, ...e, seq: ++seq });
     for (const f of foods) qf.upsert.run({ user_id: uid, ...f, seq: ++fseq });
     U.setE2ee(uid, toE2ee, body.key);
+    U.emptyPrefs(uid); // liegen im alten Modus vor: Das nächste Gerät schickt sie im neuen
     db.exec('COMMIT');
   } catch (err) { db.exec('ROLLBACK'); throw err; }
   db.exec('VACUUM'); // alte Klartext-Seiten aus der Datei entfernen

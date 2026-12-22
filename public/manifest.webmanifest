@@ -9,5 +9,6 @@
   "orientation": "portrait",
   "background_color": "__THEME__",
   "theme_color": "__THEME__",
-  "icons": __ICONS__
+  "icons": __ICONS__,
+  "shortcuts": __SHORTCUTS__
 }

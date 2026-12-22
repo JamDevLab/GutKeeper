@@ -72,7 +72,7 @@ const L = lang || 'de';
 const fill = (text, escape) => text.replaceAll('__APP_NAME__', escape(name)).replaceAll('__APP_SHORT__', escape(name.slice(0, 16)))
   .replaceAll('__LANG__', L).replaceAll('__APP_DESC__', escape(langs.translate(src, L, 'Selbst gehostetes Darm-Tagebuch')))
   .replaceAll('__THEME__', theme).replaceAll('__ICON_192__', `${dir}/icon-192.png`).replaceAll('__ICON_512__', `${dir}/icon-512.png`)
-  .replaceAll('__ICONS__', JSON.stringify(icons));
+  .replaceAll('__ICONS__', JSON.stringify(icons)).replaceAll('__SHORTCUTS__', langs.shortcuts(src, L, './', `${dir}/icon-192.png`));
 
 // index.html: Marker „serverlos“ setzen (die App schaltet dann Abgleich, Anmeldung und Server-Funktionen ab)
 const metas = ['<meta name="gutkeeper-standalone" content="1">', `<meta name="gutkeeper-version" content="${require('../package.json').version}">`]; // die App merkt sich ihre Version (Vergleich mit dem Server)

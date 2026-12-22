@@ -41,7 +41,7 @@ const template = (file, escape, lang) => fs.readFileSync(path.join(cfg.PUBLIC_DI
   .replaceAll('__APP_NAME__', escape(nameFor())).replaceAll('__APP_SHORT__', escape(nameFor().slice(0, 16)))
   .replaceAll('__LANG__', lang).replaceAll('__APP_DESC__', escape(langs.translate(cfg.PUBLIC_DIR, lang, 'Selbst gehostetes Darm-Tagebuch')))
   .replaceAll('__THEME__', icons.theme).replaceAll('__ICON_192__', icons.u192).replaceAll('__ICON_512__', icons.u512)
-  .replaceAll('__ICONS__', JSON.stringify(icons.icons));
+  .replaceAll('__ICONS__', JSON.stringify(icons.icons)).replaceAll('__SHORTCUTS__', langs.shortcuts(cfg.PUBLIC_DIR, lang, '/', icons.u192));
 // Name und Sprache der installierten App richten sich nach der Browser-Sprache (Accept-Language)
 const TEMPLATES = Object.fromEntries(LANGS.map((l) => [l, { '/index.html': template('index.html', esc, l), '/manifest.webmanifest': template('manifest.webmanifest', jsonStr, l) }]));
 
@@ -113,7 +113,7 @@ function configInfo() {
     auth: cfg.NO_AUTH ? 'none' : 'password', multi: cfg.MULTIUSER, needsSetup: auth.needsSetup(), minPassword: auth.MIN_PASSWORD, onboarding: cfg.ONBOARDING, instance: INSTANCE,
   };
 }
-const meInfo = (u) => ({ user: publicUser(u), food: foodOn(u), e2ee: !!u.e2ee, fullAccess: fullAccess(), multi: cfg.MULTIUSER, pwTemp: !!u.pw_temp });
+const meInfo = (u) => ({ user: publicUser(u), food: foodOn(u), med: !!u.med, prefs: u.prefs !== null, e2ee: !!u.e2ee, fullAccess: fullAccess(), multi: cfg.MULTIUSER, pwTemp: !!u.pw_temp });
 // Zeitstempel für Dateinamen: vom Gerät (Ortszeit) übernehmen, wenn er die Form 2026-11-17_1432 hat, sonst Serverzeit
 const stampOf = (s) => (/^\d{4}-\d{2}-\d{2}_\d{4}$/.test(String(s || '')) ? s : new Date().toISOString().slice(0, 16).replace('T', '_').replace(':', ''));
 const downloadHeaders = (name, type) => ({ 'Content-Type': type, 'Content-Disposition': `attachment; filename="${name}"` });
@@ -193,10 +193,14 @@ async function handleApi(req, res, url, ip) {
   if (p === '/api/me' && req.method === 'GET') return sendJson(res, meInfo(user));
   if (p === '/api/sync' && req.method === 'POST') return withBody((u, b) => sendJson(res, sync(u, b)));
   if (p === '/api/wipe' && req.method === 'POST') return sendJson(res, wipe(user));
-  if (p === '/api/settings' && req.method === 'POST') { // Einstellungen des Kontos (bisher: Essen aufzeichnen)
-    const b = await readJson(req);
-    if (typeof b.food === 'boolean') U.setFood(user.id, b.food);
-    return sendJson(res, { food: foodOn(U.byId(user.id)) });
+  if (p === '/api/settings' && req.method === 'POST') { // Einstellungen des Kontos: Essen, Medikamente, Einstellungen abgleichen
+    return withBody((u, b) => {
+      if (typeof b.food === 'boolean') U.setFood(u.id, b.food);
+      if (typeof b.med === 'boolean') U.setMed(u.id, b.med);
+      if (typeof b.prefs === 'boolean' && b.prefs !== (u.prefs !== null)) U.setPrefs(u.id, b.prefs ? '' : null);
+      const now = U.byId(u.id);
+      return sendJson(res, { food: foodOn(now), med: !!now.med, prefs: now.prefs !== null });
+    });
   }
   if (p === '/api/account/password' && req.method === 'POST') {
     if (cfg.NO_AUTH) return fail(res, 400, 'no-lock');

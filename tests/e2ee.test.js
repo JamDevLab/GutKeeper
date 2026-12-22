@@ -88,6 +88,11 @@ test('Server: Umstellung auf Ende-zu-Ende-Verschlüsselung und zurück', async (
   assert.equal((await call('GET', '/api/me')).json.e2ee, false);
   assert.equal((await call('GET', '/api/export.csv')).status, 200);
 
+  // abgeglichene Einstellungen (Klartext) dürfen die Umstellung nicht überleben
+  await call('POST', '/api/settings', { prefs: true });
+  const p0 = (await call('POST', '/api/sync', { since: 0, prefs: { rev: 0 } })).json.prefs.rev;
+  assert.deepEqual((await call('POST', '/api/sync', { since: 0, prefs: { rev: p0, data: '{"reportInfo":"Erika Mustermann"}' } })).json.prefs, { rev: p0 + 1 });
+
   // unvollständiger Upload (ein Eintrag fehlt) wird abgelehnt, nichts ändert sich
   const sealed = await Promise.all([e1, e2].map((e) => c.sealRow('e', e, key)));
   const sealedFood = await Promise.all([f1].map((f) => c.sealRow('f', f, key)));
@@ -108,7 +113,11 @@ test('Server: Umstellung auf Ende-zu-Ende-Verschlüsselung und zurück', async (
 
   // Auf der Festplatte steht kein Klartext mehr (Datenbank, Write-Ahead-Log)
   const dbFiles = fs.readdirSync(s.dir).filter((f) => f.startsWith('gutkeeper.db')).map((f) => fs.readFileSync(path.join(s.dir, f)));
-  for (const buf of dbFiles) { assert.ok(!buf.includes('geheime Notiz'), 'Notiz im Klartext in der Datenbank'); assert.ok(!buf.includes('Pizza'), 'Essen im Klartext in der Datenbank'); }
+  for (const buf of dbFiles) { assert.ok(!buf.includes('geheime Notiz'), 'Notiz im Klartext in der Datenbank'); assert.ok(!buf.includes('Pizza'), 'Essen im Klartext in der Datenbank'); assert.ok(!buf.includes('Mustermann'), 'Einstellungen im Klartext in der Datenbank'); }
+  const p1 = (await call('POST', '/api/sync', { since: 0, e2ee: true, prefs: { rev: p0 + 1 } })).json.prefs;
+  assert.equal(p1.data, '', 'das nächste Gerät schickt sie neu');
+  assert.deepEqual((await call('POST', '/api/sync', { since: 0, e2ee: true, prefs: { rev: p1.rev, data: '{"a":1}' } })).json.prefs, { rev: p1.rev }, 'Klartext wird abgelehnt');
+  assert.deepEqual((await call('POST', '/api/sync', { since: 0, e2ee: true, prefs: { rev: p1.rev, data: await c.seal(key, { a: 1 }, 'prefs') } })).json.prefs, { rev: p1.rev + 1 });
   // Die Server-Antworten enthalten nur Chiffretext
   const range = (await call('GET', '/api/entries')).json.entries;
   assert.equal(range.length, 2); assert.ok(range.every((x) => x.blob && x.note === '' && x.date === '2026-11-01'));
