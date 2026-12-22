@@ -1,6 +1,7 @@
 // Tests für die Verbindung der eigenständigen App (andere Herkunft): CORS, Bearer-Token
 const { test, after } = require('node:test');
 const assert = require('node:assert/strict');
+const http = require('node:http');
 const { spawn } = require('node:child_process');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -81,7 +82,7 @@ test('ohne CORS_ORIGINS: keine CORS-Header, kein Token', async () => {
   const base = await start();
   const r = await call(base, 'POST', '/api/login', { origin: APP, body: { password: PW, bearer: true } });
   assert.equal(r.headers.get('access-control-allow-origin'), null);
-  assert.equal((await r.json()).token, undefined);
+  assert.equal(r.status, 403);
   assert.equal((await call(base, 'OPTIONS', '/api/login', { origin: APP })).headers.get('access-control-allow-origin'), null);
 });
 
@@ -109,4 +110,26 @@ test('Abmelden mit Bearer-Token beendet das Token serverseitig (Sitzungszähler 
   assert.equal((await call(base, 'GET', '/api/me', { origin: APP, bearer: login.token })).status, 200);
   assert.equal((await call(base, 'POST', '/api/logout', { origin: APP, bearer: login.token, body: {} })).status, 200);
   assert.equal((await call(base, 'GET', '/api/me', { origin: APP, bearer: login.token })).status, 401, 'Token nach dem Abmelden ungültig');
+});
+
+test('Herkunft ohne Sec-Fetch-Site (http im Heimnetz): andere Ports, fremde Hosts und „null“ dürfen nicht schreiben', async () => {
+  const status = (base, headers) => new Promise((resolve, reject) => { // http.request: fetch erlaubt keinen eigenen Host-Header
+    const u = new URL(base);
+    const r = http.request({ host: u.hostname, port: u.port, path: '/api/logout', method: 'POST', headers }, (m) => { m.resume(); m.on('end', () => resolve(m.statusCode)); });
+    r.on('error', reject); r.end();
+  });
+  const base = await start();
+  const cases = [
+    [{ Host: 'nas:3000', Origin: 'http://nas:3000' }, 200], [{ Host: 'nas', Origin: 'http://nas' }, 200], [{ Host: 'nas:80', Origin: 'http://nas' }, 200],
+    [{ Host: 'gut.example.org', Origin: 'https://gut.example.org' }, 200], [{ Host: '[fd00::1]:3000', Origin: 'http://[fd00::1]:3000' }, 200],
+    [{ Host: 'nas:3000' }, 200], // kein Browser
+    [{ Host: 'nas:3000', Origin: 'http://nas:8080' }, 403], [{ Host: 'nas:3000', Origin: 'http://nas' }, 403],
+    [{ Host: 'nas:3000', Origin: 'http://evil.example' }, 403], [{ Host: 'nas:3000', Origin: 'null' }, 403],
+    [{ Host: 'nas', Origin: 'http://nas:8080' }, 403],
+  ];
+  for (const [h, want] of cases) assert.equal(await status(base, h), want, JSON.stringify(h));
+  // Proxy, der den Host ohne Port weiterreicht (nginx $host)
+  const proxied = await start({ TRUST_PROXY: '1', TRUSTED_PROXY: '127.0.0.1' });
+  assert.equal(await status(proxied, { Host: 'nas', Origin: 'http://nas:8080' }), 200);
+  assert.equal(await status(proxied, { Host: 'nas', Origin: 'http://evil.example' }), 403);
 });

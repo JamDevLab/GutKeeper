@@ -187,7 +187,21 @@ function crossSite(req) {
   if (req.method === 'GET' || req.method === 'HEAD') return false;
   if (bearerOf(req) || corsOrigin(req)) return false; // Token im Header bzw. ausdrücklich erlaubte Herkunft: kein Cookie-Missbrauch möglich
   const s = req.headers['sec-fetch-site'];
-  return !!s && s !== 'same-origin' && s !== 'none';
+  if (s) return s !== 'same-origin' && s !== 'none';
+  return foreignOrigin(req);
+}
+// Über http (außer localhost) senden Browser kein Sec-Fetch-Site, und SameSite unterscheidet keine Ports: Eine andere Web-App auf
+// demselben Host käme sonst mit dem Cookie durch. Ohne Origin ist es kein Browser (curl, Skripte).
+function foreignOrigin(req) {
+  const origin = String(req.headers.origin || '').toLowerCase();
+  if (!origin) return false;
+  let o;
+  try { o = new URL(origin); } catch { return true; } // „null“: Sandbox oder verschleierte Herkunft
+  const norm = (h) => h.replace(o.protocol === 'https:' ? /:443$/ : /:80$/, '');
+  const host = String(req.headers.host || '').trim().toLowerCase();
+  if (norm(host) === o.host) return false;
+  // Viele Proxys reichen den Host ohne Port weiter (nginx: $host)
+  return !(cfg.TRUST_PROXY && fromProxy(req) && host === o.hostname);
 }
 
 // ---- Anmeldung ----
