@@ -10,7 +10,7 @@ const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
 const procs = [];
-let port = 9600 + Math.floor(Math.random() * 300);
+let port = 10000 + Math.floor(Math.random() * 300); // eigener Bereich: die Testdateien laufen gleichzeitig (server ab 9100, e2ee ab 9600)
 after(() => procs.forEach((p) => p.kill()));
 const PW = 'Sehr-geheim-123';
 // Startet einen Server mit Anmeldung, richtet das Passwort mit dem Einmal-Code aus dem Log ein und liefert die Adresse
