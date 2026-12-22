@@ -973,4 +973,8 @@ export const T = {
   "Essen und Medikamente: {n} neu": "Food and medication: {n} new",
   "1 Medikamenten-Eintrag": "1 medication entry",
   "Medikamenten-Einträge": "medication entries",
+  "Speichern …": "Save …",
+  "Teilen …": "Share …",
+  "Datei gespeichert.": "File saved.",
+  "Speichern hat nicht geklappt.": "Saving did not work.",
 };

@@ -28,7 +28,7 @@ export function remindBackup() {
   if (S.locked || !backupDue() || DEV.get('bkRemindedOn', '') === todayStr()) return;
   DEV.set('bkRemindedOn', todayStr());
   const a = backupAge();
-  toast(a === null ? t('Du hast noch kein Backup gemacht.') : t('Dein letztes Backup ist {n} Tage alt.', { n: a }), t('Jetzt sichern'), () => toast(exportJson()));
+  toast(a === null ? t('Du hast noch kein Backup gemacht.') : t('Dein letztes Backup ist {n} Tage alt.', { n: a }), t('Jetzt sichern'), async () => { const m = await exportJson(); if (m) toast(m); });
 }
 
 export const autoAvailable = () => S.standalone && !!plugin('Filesystem');

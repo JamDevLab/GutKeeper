@@ -4,8 +4,10 @@ import { iterOk, wrapText } from './cipher.js';
 import { LOC, fileBase, isDe, t } from './i18n.js';
 import { COLORS, MED, mealLabel } from './constants.js';
 import { apiFetch, serverConn } from './net.js';
+import { plugin } from './native.js';
 import { S } from './state.js';
 import { activeEntries, activeFoods, activeMeds, persist, persistFoods, scheduleSync, setIntake } from './store.js';
+import { toast } from './ui.js';
 import { DEV, LS, el, fmtD, nE, nF, nM, openOverlay, pad, stampStr, uid } from './util.js';
 import { cleanOrigin, fileKind, originRelation, planImport } from './importcheck.js';
 
@@ -19,14 +21,27 @@ export const csvQ = (x) => {
 };
 // Gegenstück beim Import (in parseCsv): den Schutz-Apostroph vor einer „Formel“ wieder entfernen
 export const unprotect = (x) => String(x == null ? '' : x).replace(/^'(?='?[=+\-@\t\r])/, '');
-// In der Android-App (Capacitor) funktionieren Datei-Downloads nicht: Datei zwischenspeichern und über das Teilen-Menü anbieten
-async function shareNative(name, blob) {
-  const cap = window.Capacitor, P = cap && cap.Plugins;
-  if (!(cap && cap.isNativePlatform && cap.isNativePlatform() && P && P.Filesystem && P.Share)) return false;
+// In der Android-App (Capacitor) funktionieren Datei-Downloads nicht: fragen, ob die Datei gespeichert („Speichern unter“ von Android) oder geteilt wird
+function askTarget(name) {
+  return new Promise((resolve) => {
+    const pick = (v) => { ov.remove(); resolve(v); };
+    const b = (label, v, cls) => { const x = el('button', { type: 'button', class: cls }, label); x.addEventListener('click', () => pick(v)); return x; };
+    const ov = openOverlay(el('div', { class: 'sheet', role: 'dialog', 'aria-label': t('Datei speichern oder teilen') }, el('h2', {}, t('Datei speichern oder teilen')),
+      el('p', { style: 'overflow-wrap:anywhere' }, name), el('div', { class: 'btns' }, b(t('Teilen …'), 'share'), b(t('Speichern …'), 'save', 'primary'))), () => pick(null));
+  });
+}
+async function saveNative(name, blob, type) {
+  const F = plugin('Filesystem'), to = await askTarget(name);
+  if (!to) return false;
   try {
     const data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); });
-    return await shareNativeB64(name, data);
-  } catch { return false; }
+    if (to === 'share') return await shareNativeB64(name, data);
+    await F.writeFile({ path: name, data, directory: 'CACHE' });
+    S.stayOnReturn = S.sharing = Date.now(); // wie beim Teilen: danach auf dieser Seite bleiben
+    const { saved } = await plugin('FileSaver').save({ name, type: type.split(';')[0] });
+    if (saved) toast(t('Datei gespeichert.'));
+    return saved;
+  } catch { toast(t('Speichern hat nicht geklappt.')); return false; } finally { S.sharing = 0; }
 }
 // Teilen in der App mit schon vorhandenen Base64-Daten (spart das Umwandeln, z. B. beim Rückblick-Bild)
 export async function shareNativeB64(name, data) {
@@ -39,13 +54,15 @@ export async function shareNativeB64(name, data) {
     return true;
   } catch { return false; } finally { S.sharing = 0; }
 }
+// true = gespeichert bzw. geteilt, false = abgebrochen oder fehlgeschlagen
 export async function download(name, data, type) {
   const blob = data instanceof Blob ? data : new Blob([data], { type });
-  if (await shareNative(name, blob)) return;
+  if (plugin('Filesystem')) return saveNative(name, blob, type);
   const url = URL.createObjectURL(blob);
   const a = el('a', { href: url, download: name });
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
+  return true;
 }
 // Datei vom Server laden und speichern. Mit verbundener eigenständiger App geht ein Link nicht (das Token steht im Header), dann als Blob.
 export async function downloadApi(path, fallback) {
@@ -68,9 +85,10 @@ const backupMsg = (data, how) => {
   const med = (data.foods || []).filter((f) => f.meal === MED).length, food = (data.foods || []).length - med;
   return t(how, { n: nE(data.entries.length) }) + (food || S.foodOn ? ' ' + t('Essen: {n}', { n: nF(food) }) : '') + (med || S.medOn ? ' ' + t('Medikamente: {n}', { n: nM(med) }) : '');
 };
-export function exportJson(list) {
+// Die Export-Funktionen liefern den Meldungstext, '' wenn abgebrochen (dann zählt es nicht als Backup)
+export async function exportJson(list) {
   const data = backupData(list);
-  download(`${fileBase()}-backup-${stampStr()}.json`, JSON.stringify(data, null, 1), 'application/json');
+  if (!(await download(`${fileBase()}-backup-${stampStr()}.json`, JSON.stringify(data, null, 1), 'application/json'))) return '';
   LS.set('lastBackup', Date.now());
   return backupMsg(data, '{n} als JSON gesichert.');
 }
@@ -80,33 +98,33 @@ export async function exportJsonEncrypted(password, list) {
   if (!(window.crypto && crypto.subtle)) throw new Error(t('Verschlüsseln geht hier nicht (dafür braucht es HTTPS oder die App).'));
   const data = backupData(list);
   const wrapped = await wrapText(JSON.stringify(data), password);
-  await download(`${fileBase()}-backup-${stampStr()}.enc.json`, JSON.stringify(wrapped), 'application/json');
+  if (!(await download(`${fileBase()}-backup-${stampStr()}.enc.json`, JSON.stringify(wrapped), 'application/json'))) return '';
   LS.set('lastBackup', Date.now());
   return backupMsg(data, '{n} verschlüsselt gesichert.');
 }
-export function exportCsv(list) {
+export async function exportCsv(list) {
   const YES = isDe ? 'ja' : 'yes', NO = isDe ? 'nein' : 'no';
   const rows = (list || sorted()).map((e) => [e.date, e.time, e.consistency || '', e.urge || 0, e.amount || '', e.blood ? YES : NO, e.pain || 0, e.mucus ? YES : NO, e.luft ? YES : NO, e.color ? COLORS[e.color - 1].label.toLowerCase() : '', csvQ(e.note)].join(';'));
-  download(`${fileBase()}-export-${stampStr()}.csv`, '\ufeff' + CSV_HEAD + '\n' + rows.join('\n') + '\n', 'text/csv');
+  if (!(await download(`${fileBase()}-export-${stampStr()}.csv`, '\ufeff' + CSV_HEAD + '\n' + rows.join('\n') + '\n', 'text/csv'))) return '';
   LS.set('lastBackup', Date.now());
   return t('{n} als CSV exportiert.', { n: nE(rows.length) });
 }
 
 // Essen als eigene CSV-Datei: Datum; Uhrzeit; Mahlzeit; Essen (Mahlzeit im Klartext der eingestellten Sprache)
-export function exportFoodCsv() {
+export async function exportFoodCsv() {
   const list = activeFoods().sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
   const head = isDe ? 'datum;uhrzeit;mahlzeit;essen' : 'date;time;meal;food';
   const rows = list.map((f) => [f.date, f.time, f.meal ? mealLabel(f.meal) : '', csvQ(f.text)].join(';'));
-  download(`${fileBase()}-${isDe ? 'essen' : 'food'}-${stampStr()}.csv`, '\ufeff' + head + '\n' + rows.join('\n') + '\n', 'text/csv');
+  if (!(await download(`${fileBase()}-${isDe ? 'essen' : 'food'}-${stampStr()}.csv`, '\ufeff' + head + '\n' + rows.join('\n') + '\n', 'text/csv'))) return '';
   LS.set('lastBackup', Date.now());
   return t('{n} als CSV exportiert.', { n: nF(rows.length) });
 }
 
 // Medikamente als eigene CSV-Datei: Datum; Uhrzeit; Medikament
-export function exportMedCsv() {
+export async function exportMedCsv() {
   const list = activeMeds().sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
   const rows = list.map((f) => [f.date, f.time, csvQ(f.text)].join(';'));
-  download(`${fileBase()}-${isDe ? 'medikamente' : 'medication'}-${stampStr()}.csv`, '\ufeff' + (isDe ? 'datum;uhrzeit;medikament' : 'date;time;medication') + '\n' + rows.join('\n') + '\n', 'text/csv');
+  if (!(await download(`${fileBase()}-${isDe ? 'medikamente' : 'medication'}-${stampStr()}.csv`, '\ufeff' + (isDe ? 'datum;uhrzeit;medikament' : 'date;time;medication') + '\n' + rows.join('\n') + '\n', 'text/csv'))) return '';
   LS.set('lastBackup', Date.now());
   return t('{n} als CSV exportiert.', { n: nM(rows.length) });
 }

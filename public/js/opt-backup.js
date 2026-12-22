@@ -115,10 +115,10 @@ export const saveCard = () => { const solo = S.standalone, hasFood = S.foodOn ||
   el('p', { class: 'bk-2' }, t('Eine Datei mit allen Einträgen, auch Essen und Medikamenten. Lässt sich später wieder vollständig einlesen. Beim Import fragt die App nach dem Passwort.')),
   more('nopw', t('Ohne Passwort sichern'),
     exRow(t('JSON ohne Passwort'), t('Jeder, der die Datei bekommt, kann sie lesen. Nur sinnvoll, wenn sie auf deinem eigenen Gerät bleibt.'),
-      btn(t('Ohne Passwort sichern'), async () => { const l = await exportEntries(); if (l) show(exportJson(l)); }))),
+      btn(t('Ohne Passwort sichern'), async () => { const l = await exportEntries(); if (l) show(await exportJson(l)); }))),
   more('fmt', t('Weitere Formate'),
     exRow(t('Als Tabelle'), hasFood || hasMed ? t('CSV für Tabellenprogramme. Essen und Medikamente sind eigene Dateien, beim Import werden sie automatisch erkannt.') : t('CSV für Tabellenprogramme.'),
-      btn(hasFood || hasMed ? t('Stuhl (CSV)') : t('CSV'), async () => { const l = await exportEntries(); if (l) show(exportCsv(l)); }), ...(hasFood ? [btn(t('Essen (CSV)'), () => show(exportFoodCsv()))] : []), ...(hasMed ? [btn(t('Medikamente (CSV)'), () => show(exportMedCsv()))] : [])))); };
+      btn(hasFood || hasMed ? t('Stuhl (CSV)') : t('CSV'), async () => { const l = await exportEntries(); if (l) show(await exportCsv(l)); }), ...(hasFood ? [btn(t('Essen (CSV)'), async () => show(await exportFoodCsv()))] : []), ...(hasMed ? [btn(t('Medikamente (CSV)'), async () => show(await exportMedCsv()))] : [])))); };
 // Erinnerung und automatisches Backup: eigener Bereich, nur ohne Server
 export const remindCard = () => (!S.standalone ? null : card(autoAvailable() ? t('Erinnerung und Automatik') : t('Backup-Erinnerung'),
     el('div', { class: 'setrow' }, ...(autoAvailable() ? [el('div', { class: 'setlbl' }, t('Backup-Erinnerung'))] : []),

@@ -34,6 +34,12 @@ test('Zurück-Taste: Ebenen schließen sich der Reihe nach, auch wenn eine ander
   history.go(-1); await tick();
   assert.deepEqual(log, ['fenster', 'seite']);
   assert.equal(backDepth(), 0);
+  // Ein Fenster schließt, das nächste öffnet sofort: Es bleibt offen und lässt sich danach mit „zurück“ schließen
+  const r2 = pushBack(() => log.push('dialog')); r2(); pushBack(() => log.push('speichern'));
+  await tick();
+  assert.equal(backDepth(), 1); assert.ok(!log.includes('speichern'));
+  history.go(-1); await tick();
+  assert.equal(log.at(-1), 'speichern'); assert.equal(backDepth(), 0); assert.equal(pos, 0);
   delete globalThis.history; delete globalThis.window;
 });
 
@@ -313,4 +319,15 @@ test('Import: Medikament und Essen mit gleichem Text und gleicher Zeit gelten ni
   assert.notEqual(foodKey({ ...f, meal: 1 }), foodKey({ ...f, meal: 6 }));
   assert.equal(foodKey({ ...f, meal: 6 }), foodKey({ ...f, text: 'flohsamen', meal: 6 }));
   assert.match(src('constants.js'), /export const MED = 6;/, 'importcheck.js nennt die Zahl direkt');
+});
+
+test('Export: Ein abgebrochenes Speichern zählt nicht als Backup', async () => {
+  const s = src('transfer.js'), from = s.indexOf('export async function exportMedCsv'), code = s.slice(from, s.indexOf('\n}\n', from) + 3);
+  const { exportMedCsv } = await load(`const activeMeds = () => [], csvQ = String, fileBase = () => 'x', stampStr = () => '1', isDe = true, nM = String, t = (x) => x;
+    const LS = { set: (k) => globalThis.__log.push(k) }, download = async () => globalThis.__ok;\n` + code);
+  globalThis.__log = []; globalThis.__ok = false;
+  assert.equal(await exportMedCsv(), ''); assert.deepEqual(globalThis.__log, []);
+  globalThis.__ok = true;
+  assert.ok(await exportMedCsv()); assert.deepEqual(globalThis.__log, ['lastBackup']);
+  delete globalThis.__log; delete globalThis.__ok;
 });
