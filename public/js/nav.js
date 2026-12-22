@@ -5,16 +5,29 @@ const stack = [];
 
 try { history.replaceState({ dp: 0 }, ''); } catch { /* ohne Verlauf (z. B. Test) */ }
 
+// Der Schritt zurück im Verlauf kommt verzögert an. Öffnet sich vorher schon die nächste Ebene (z. B. „Speichern“ direkt nach einem Dialog),
+// würde er sie gleich wieder schließen. Solange er aussteht, werden neue Einträge deshalb nur gezählt (late) und danach angelegt.
+let going = 0, late = 0;
+function goBack() {
+  clearTimeout(going); going = setTimeout(settle, 500); // falls der Browser kein popstate meldet
+  try { history.go(-1); } catch { /* egal */ }
+}
+function settle() {
+  clearTimeout(going); going = 0;
+  for (; late; late--) { try { history.pushState({ dp: stack.length - late + 1 }, ''); } catch { /* egal */ } }
+}
+
 // Ebene anmelden; fn wird aufgerufen, wenn der Nutzer „zurück“ geht. Rückgabe: Funktion, die die Ebene wieder abmeldet (wenn sie anders geschlossen wurde).
 export function pushBack(fn) {
   const e = { fn };
   stack.push(e);
-  try { history.pushState({ dp: stack.length }, ''); } catch { /* egal */ }
+  if (going) late++;
+  else try { history.pushState({ dp: stack.length }, ''); } catch { /* egal */ }
   return () => {
     const i = stack.indexOf(e);
     if (i < 0) return; // schon per „zurück“ geschlossen
     stack.splice(i, 1);
-    try { history.go(-1); } catch { /* egal */ }
+    if (late) late--; else goBack();
   };
 }
 
@@ -28,13 +41,14 @@ try {
     App.addListener('backButton', () => {
       if (!stack.length) { App.exitApp(); return; }
       const e = stack.pop();
+      if (late) late--; else goBack(); // den Verlaufseintrag der Ebene mit entfernen
       try { e.fn(); } catch { /* egal */ }
-      try { history.go(-1); } catch { /* egal */ } // den Verlaufseintrag der Ebene mit entfernen
     });
   }
 } catch { /* ohne Plugin */ }
 
 window.addEventListener('popstate', (ev) => {
   const d = (ev.state && ev.state.dp) || 0;
+  if (going) { if (d <= stack.length - late) settle(); return; } // eigener Schritt, keine Geste des Nutzers
   while (stack.length > d) { const e = stack.pop(); try { e.fn(); } catch { /* egal */ } }
 });
