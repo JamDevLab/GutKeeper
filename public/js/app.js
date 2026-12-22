@@ -9,7 +9,7 @@ import { maybeOnboard } from './onboarding.js';
 import { S } from './state.js';
 import { paintDot, purgeOld, scheduleSync, sync } from './store.js';
 import { VIEWS, applyTheme, applyUrgeColor, showTab, showUpdateBanner, toast } from './ui.js';
-import { $, ICON, LS, DEV } from './util.js';
+import { $, ICON, DEV } from './util.js';
 
 document.documentElement.lang = LANG;
 document.title = appName(S.config);

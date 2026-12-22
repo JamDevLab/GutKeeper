@@ -6,7 +6,7 @@ import { COLORS, mealLabel } from './constants.js';
 import { apiFetch, serverConn } from './net.js';
 import { S } from './state.js';
 import { activeEntries, activeFoods, persist, persistFoods, scheduleSync, setFoodEnabled } from './store.js';
-import { DEV, LS, el, fmtD, nE, nF, openOverlay, pad, stampStr, todayStr, uid } from './util.js';
+import { DEV, LS, el, fmtD, nE, nF, openOverlay, pad, stampStr, uid } from './util.js';
 import { cleanOrigin, fileKind, originRelation, planImport } from './importcheck.js';
 
 // Kopfzeile und Wörter der CSV-Ausgabe folgen der Sprache; beim Import werden beide Sprachen verstanden

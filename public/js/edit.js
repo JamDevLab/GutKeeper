@@ -1,7 +1,6 @@
 // Eintrag bearbeiten (Fenster)
 import { buildForm, dtRow, noteEditor, inFuture, futureMsg, sheetHead } from './form.js';
 import { renderHist } from './history.js';
-import { S } from './state.js';
 import { fields, getEntry, hasContent, updateEntry } from './store.js';
 import { t } from './i18n.js';
 import { toast } from './ui.js';

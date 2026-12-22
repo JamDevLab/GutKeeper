@@ -7,7 +7,7 @@ import { S } from './state.js';
 import { t } from './i18n.js';
 import { renderStats } from './stats.js';
 import { backupDue } from './bkprefs.js';
-import { $, DEV, ICON, el, playAnim } from './util.js';
+import { $, DEV, el, playAnim } from './util.js';
 
 export function toast(msg, actionLabel, action, ms) {
   const box = $('#toast'); box.replaceChildren(msg);

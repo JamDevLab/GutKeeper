@@ -11,7 +11,7 @@ server/         Node server (config, db, auth, sync, backups, storage, icons, cr
 server/cli.js   Server administration (accounts, password, sign out sessions, decrypt)
 public/         User interface (index.html, style.css, sw.js, manifest)
 public/js/      ES modules without a bundler (entry point app.js; storage and sync in store.js, encryption
-                in cipher/vault/e2ee, options in data.js, languages in langs.js, English texts in lang-en.js)
+                in cipher/vault/e2ee, options in data.js and opt-*.js, languages in langs.js, English texts in lang-en.js)
 public/icons/   Built-in app icons (eight sets: bristol, ring, guard, crest, classic, shield, list, diary)
 android-app/    Capacitor project for the Android app (APK)
 compose/        Docker Compose templates (quick start, multiple accounts, reverse proxy)

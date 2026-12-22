@@ -3,7 +3,7 @@ import { LOC, t } from './i18n.js';
 import { describeEntry, mealLabel } from './constants.js';
 import { openDetail } from './detail.js';
 import { openSheet } from './edit.js';
-import { buildFilters, flt, foodMatch, getRange, inRange, isWarn, periodLabel, saveFlt, stoolsAfter } from './filters.js';
+import { buildFilters, flt, foodMatch, getRange, inRange, isWarn, periodLabel, stoolsAfter } from './filters.js';
 import { S } from './state.js';
 import { ensureRemote, remoteNeed, remoteNote } from './remote.js';
 import { openFoodSheet } from './food.js';

@@ -6,7 +6,7 @@ import { dateLabel } from './form.js';
 import { t } from './i18n.js';
 import { activeFoods, getEntry, getFood, setDeleted, setFoodDeleted, viewEntries } from './store.js';
 import { refreshViews, toast } from './ui.js';
-import { ICON, LS, el, openOverlay, DEV } from './util.js';
+import { ICON, el, openOverlay, DEV } from './util.js';
 
 const WINS = [12, 24, 48, 72];
 const ts = (x) => new Date(`${x.date}T${x.time}`).getTime();
