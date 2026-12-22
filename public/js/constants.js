@@ -34,6 +34,7 @@ export const YESNO = [{ v: 0, label: t('Nein') }, { v: 1, label: t('Ja'), cls: '
 
 // Essen: grobe Mahlzeit-Zuordnung (optional)
 export const MEALS = [{ v: 1, label: t('Frühstück') }, { v: 2, label: t('Mittagessen') }, { v: 3, label: t('Abendessen') }, { v: 4, label: t('Snack') }, { v: 5, label: t('Getränk') }];
+export const MED = 6; // Medikament: liegt als eigene „Mahlzeit“ beim Essen, so gelten Abgleich, Verschlüsselung und Backups ohne Zutun auch dafür
 export const mealLabel = (v) => (MEALS.find((m) => m.v === v) || {}).label || '';
 export const defaultMeal = (time) => { // Vorschlag nach Tageszeit; die Zeiten kommen vom Server (data/settings.json), sonst Standard
   const m = Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));

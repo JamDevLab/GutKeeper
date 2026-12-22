@@ -56,36 +56,38 @@ export function confirmDeleteBackup(b, done) {
   const ov = openOverlay(sheet, close);
 }
 
+// Eigenständige Version mit einem Server verbinden (auch aus dem geführten Einstieg).
+// Bei einem Fehler öffnet sich der Dialog erneut mit der eingegebenen Adresse und der Meldung, statt die Eingabe zu verwerfen
+export const connectServer = async (last = '', error = '') => {
+  const v = await askSheet({
+    title: t('Mit Server verbinden'),
+    text: t('Adresse deines GutKeeper-Servers, z. B. https://gutkeeper.example.org. Die Einträge dieses Geräts werden zum Server übertragen. Der Server muss diese App in der Einstellung CORS_ORIGINS erlauben ({o}).', { o: location.origin }) + (autoAvailable() || remindDays() ? ' ' + t('Mit Server sichert der Server die Daten. Backup-Erinnerung und automatische Backups auf diesem Gerät entfallen dann.') : ''),
+    fields: [{ name: 'url', label: t('Server-Adresse'), required: true, value: last }], ok: t('Verbinden'), error,
+  });
+  if (!v) return;
+  const retry = (m) => connectServer(v.url, m);
+  const url = cleanServerUrl(v.url);
+  if (!url) return retry(t('Ungültige Adresse.'));
+  if (location.protocol === 'https:' && url.startsWith('http:') && isNative()) { // Android-App: http ist erlaubt, wenn sie dafür gebaut wurde (tools/android-http.js); vorher warnen
+    const ok = await askSheet({ title: t('Unverschlüsselte Verbindung'), danger: true, ok: t('Trotzdem verbinden'),
+      text: t('Dieser Server ist nur über http erreichbar. Anmeldung und Einträge laufen dann unverschlüsselt durch dein Netz. Nutze das nur im eigenen, vertrauenswürdigen Heimnetz. Mit Ende-zu-Ende-Verschlüsselung bleiben die Einträge selbst geschützt.') });
+    if (!ok) return;
+  } else if (location.protocol === 'https:' && url.startsWith('http:')) return retry(t('Diese App läuft über HTTPS und erreicht keinen unverschlüsselten http://-Server. Bitte die https://-Adresse verwenden.'));
+  toast(t('Verbinde …'));
+  try {
+    const ctrl = new AbortController(), to = setTimeout(() => ctrl.abort(), 8000);
+    const r = await fetch(url + '/api/health', { credentials: 'omit', signal: ctrl.signal }); clearTimeout(to);
+    const j = await r.json();
+    if (!r.ok || j.status !== 'ok') throw new Error('health');
+  } catch { return retry(isNative() && url.startsWith('http:') ? t('Keine Verbindung. Bei http muss die App dafür gebaut sein (siehe Anleitung, tools/android-http.js). Außerdem muss der Server die App in CORS_ORIGINS erlauben ({o}).', { o: location.origin }) : t('Keine Verbindung. Adresse prüfen. Der Server muss diese App in CORS_ORIGINS erlauben ({o}).', { o: location.origin })); }
+  DEV.set('server', { url, adopt: true }); DEV.set('config', null); DEV.set('session', null);
+  location.reload();
+};
+
 // Eigenständige Version (auch Android-App): mit einem GutKeeper-Server verbinden bzw. wieder trennen
 export function serverLinkCard() {
   const conn = serverConn();
   const msg = (m) => { S.dataMsg = m; renderData(); };
-  // Bei einem Fehler öffnet sich der Dialog erneut mit der eingegebenen Adresse und der Meldung, statt die Eingabe zu verwerfen
-  const connect = async (last = '', error = '') => {
-    const v = await askSheet({
-      title: t('Mit Server verbinden'),
-      text: t('Adresse deines GutKeeper-Servers, z. B. https://gutkeeper.example.org. Die Einträge dieses Geräts werden zum Server übertragen. Der Server muss diese App in der Einstellung CORS_ORIGINS erlauben ({o}).', { o: location.origin }) + (autoAvailable() || remindDays() ? ' ' + t('Mit Server sichert der Server die Daten. Backup-Erinnerung und automatische Backups auf diesem Gerät entfallen dann.') : ''),
-      fields: [{ name: 'url', label: t('Server-Adresse'), required: true, value: last }], ok: t('Verbinden'), error,
-    });
-    if (!v) return;
-    const retry = (m) => connect(v.url, m);
-    const url = cleanServerUrl(v.url);
-    if (!url) return retry(t('Ungültige Adresse.'));
-    if (location.protocol === 'https:' && url.startsWith('http:') && isNative()) { // Android-App: http ist erlaubt, wenn sie dafür gebaut wurde (tools/android-http.js); vorher warnen
-      const ok = await askSheet({ title: t('Unverschlüsselte Verbindung'), danger: true, ok: t('Trotzdem verbinden'),
-        text: t('Dieser Server ist nur über http erreichbar. Anmeldung und Einträge laufen dann unverschlüsselt durch dein Netz. Nutze das nur im eigenen, vertrauenswürdigen Heimnetz. Mit Ende-zu-Ende-Verschlüsselung bleiben die Einträge selbst geschützt.') });
-      if (!ok) return;
-    } else if (location.protocol === 'https:' && url.startsWith('http:')) return retry(t('Diese App läuft über HTTPS und erreicht keinen unverschlüsselten http://-Server. Bitte die https://-Adresse verwenden.'));
-    toast(t('Verbinde …'));
-    try {
-      const ctrl = new AbortController(), to = setTimeout(() => ctrl.abort(), 8000);
-      const r = await fetch(url + '/api/health', { credentials: 'omit', signal: ctrl.signal }); clearTimeout(to);
-      const j = await r.json();
-      if (!r.ok || j.status !== 'ok') throw new Error('health');
-    } catch { return retry(isNative() && url.startsWith('http:') ? t('Keine Verbindung. Bei http muss die App dafür gebaut sein (siehe Anleitung, tools/android-http.js). Außerdem muss der Server die App in CORS_ORIGINS erlauben ({o}).', { o: location.origin }) : t('Keine Verbindung. Adresse prüfen. Der Server muss diese App in CORS_ORIGINS erlauben ({o}).', { o: location.origin })); }
-    DEV.set('server', { url, adopt: true }); DEV.set('config', null); DEV.set('session', null);
-    location.reload();
-  };
   const disconnect = async () => {
     const v = await askSheet({
       title: t('Server trennen'),
@@ -117,7 +119,7 @@ export function serverLinkCard() {
   };
   return conn
     ? card(t('Server-Verbindung'), el('p', {}, t('Verbunden mit {u}', { u: conn.url })), ...(conn.url.startsWith('http:') ? [el('p', { class: 'warn' }, t('Die Verbindung ist nicht verschlüsselt (http). Nutze sie nur im vertrauenswürdigen Heimnetz.'))] : []), el('p', { class: 'bk-2' }, t('Abgleich, Anmeldung und Server-Funktionen laufen über diese Adresse.')), el('div', { class: 'drow' }, btn(t('Server trennen …'), disconnect, 'danger')))
-    : card(t('Server-Verbindung'), el('p', {}, t('Diese App speichert alles nur auf diesem Gerät. Du kannst sie mit deinem eigenen GutKeeper-Server verbinden (Abgleich zwischen Geräten, Backups). Vorhandene Einträge werden übertragen.')), el('div', { class: 'drow' }, btn(t('Mit Server verbinden …'), () => connect(), 'primary')));
+    : card(t('Server-Verbindung'), el('p', {}, t('Diese App speichert alles nur auf diesem Gerät. Du kannst sie mit deinem eigenen GutKeeper-Server verbinden (Abgleich zwischen Geräten, Backups). Vorhandene Einträge werden übertragen.')), el('div', { class: 'drow' }, btn(t('Mit Server verbinden …'), () => connectServer(), 'primary')));
 }
 
 export const statusCard = () => { const active = activeEntries().length, pend = pendingCount(); return card(t('Status'),

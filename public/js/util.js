@@ -42,7 +42,7 @@ export async function adoptLegacy(id) {
   const ns = `${BASE}u${id}.`;
   try {
     if (localStorage.getItem(ns + 'entries') === null) {
-      for (const k of ['entries', 'seq', 'epoch', 'foods', 'foodSeq', 'foodOn', 'keep', 'remote', 'bio', 'lastBackup', 'wipe', 'onboarded']) {
+      for (const k of ACCOUNT_KEYS.filter((x) => x !== 'auth')) {
         const v = localStorage.getItem(BASE + k);
         if (v !== null) { localStorage.setItem(ns + k, v); localStorage.removeItem(BASE + k); }
       }
@@ -54,7 +54,7 @@ export async function adoptLegacy(id) {
 export async function releaseToBase(id) {
   const ns = `${BASE}u${id}.`;
   try {
-    for (const k of ['entries', 'seq', 'epoch', 'foods', 'foodSeq', 'foodOn', 'keep', 'remote', 'bio', 'lastBackup', 'wipe', 'onboarded']) {
+    for (const k of ACCOUNT_KEYS.filter((x) => x !== 'auth')) {
       const v = localStorage.getItem(ns + k);
       if (v !== null) { localStorage.setItem(BASE + k, v); localStorage.removeItem(ns + k); }
     }
@@ -69,7 +69,7 @@ export async function clearLocalAccount(id) {
 }
 // Ein Konto auf diesem Gerät vergessen, wenn es auf dem Server gelöscht wurde („Konto löschen“). Mehrbenutzer: nur der Namensraum dieses Kontos;
 // Einzelnutzer: die Kontodaten im allgemeinen Namensraum (Einträge, Abgleichstand, Merkzeichen) samt Datenschlüssel – die Geräteeinstellungen bleiben.
-const ACCOUNT_KEYS = ['entries', 'seq', 'epoch', 'foods', 'foodSeq', 'foodOn', 'keep', 'remote', 'bio', 'lastBackup', 'wipe', 'onboarded', 'auth', 'filter', 'last', 'noteKeep', 'noteKept', 'noteTags', 'foodPins', 'reportInfo', 'reportNote'];
+const ACCOUNT_KEYS = ['entries', 'seq', 'epoch', 'foods', 'foodSeq', 'foodOn', 'keep', 'remote', 'bio', 'lastBackup', 'wipe', 'onboarded', 'auth', 'filter', 'last', 'noteKeep', 'noteKept', 'noteTags', 'foodPins', 'reportInfo', 'reportNote', 'medOn', 'medPins', 'prefsOn', 'prefState'];
 export async function forgetAccount(id, multi) {
   if (multi && id) { await clearLocalAccount(id); return; }
   try { ACCOUNT_KEYS.forEach((k) => localStorage.removeItem(BASE + k)); } catch { /* egal */ }
@@ -108,6 +108,7 @@ export const ICON = {
   eyeoff: svg('<path d="M3 3l18 18M10.6 5.1A10 10 0 0112 5c6.4 0 10 7 10 7a17 17 0 01-3.2 4M6.5 6.6A17 17 0 002 12s3.6 7 10 7a10 10 0 004.3-1M9.9 9.9a3 3 0 004.2 4.2"/>'),
   gear: svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>'),
   toilet: svg('<path d="M7 3h10v6H7zM3.5 11.5h17M5 11.5c0 4 2.5 6.5 5.5 7V21h3v-2.5c3-.5 5.5-3 5.5-7"/>'),
+  pill: svg('<path d="M10.5 20.5a5 5 0 01-7-7l10-10a5 5 0 017 7zM8.5 8.5l7 7"/>'),
   food: svg('<path d="M5 3v5a3 3 0 006 0V3M8 3v18M17 21V3c-2.2 1.2-3.5 3.8-3.5 7.5V14H17"/>'),
   share: svg('<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/>'),
   lock: svg('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>'),
@@ -140,6 +141,7 @@ export const uid = () => {
 export const fmtD = (ds) => DF.dmy.format(parseD(ds));
 export const fmtD2 = (ds) => DF.dmy2.format(parseD(ds));
 export const nF = (n) => (n === 1 ? t('1 Essens-Eintrag') : `${n.toLocaleString(LOC)} ${t('Essens-Einträge')}`);
+export const nM = (n) => (n === 1 ? t('1 Medikamenten-Eintrag') : `${n.toLocaleString(LOC)} ${t('Medikamenten-Einträge')}`);
 export const nE = (n) => (n === 1 ? t('1 Eintrag') : `${n.toLocaleString(LOC)} ${t('Einträge')}`);
 
 export const fmtBytes = (b) => (b < 1024 ? `${b} B` : b < 1048576

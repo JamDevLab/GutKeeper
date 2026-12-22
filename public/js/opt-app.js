@@ -2,25 +2,29 @@
 import { LANG, setLang, t } from './i18n.js';
 import { LANGS } from './langs.js';
 import { S } from './state.js';
-import { activeFoods, paintDot, setFoodEnabled, sync } from './store.js';
+import { activeFoods, activeMeds, paintDot, setIntake, sync } from './store.js';
 import { canPrompt, inApk, isInstalled, isIos, promptInstall, secure } from './pwa.js';
 import { applyTheme, applyUrgeColor, refreshViews, toast } from './ui.js';
 import { plugin } from './native.js';
-import { el, nF, DEV } from './util.js';
+import { el, nF, nM, DEV } from './util.js';
 import { renderData } from './data.js';
+import { card } from './opt-ui.js';
+import { syncQuickAdd } from './quickadd.js';
 
-// Essen ein-/ausschalten (standardmäßig aus; Ausschalten blendet nur aus und löscht nichts)
-export function foodCard() {
+// Essen bzw. Medikamente ein-/ausschalten (standardmäßig aus; Ausschalten blendet nur aus und löscht nichts)
+function intakeCard(key, title, text, count) {
+  const prop = key + 'On';
   const mk = (label, v) => {
-    const b = el('button', { type: 'button', class: 'chip' + (S.foodOn === v ? ' on' : '') }, label);
-    b.addEventListener('click', async () => { if (S.foodOn === v) return; if (await setFoodEnabled(v)) { refreshViews(); renderData(); } });
+    const b = el('button', { type: 'button', class: 'chip' + (S[prop] === v ? ' on' : '') }, label);
+    b.addEventListener('click', async () => { if (S[prop] === v) return; if (await setIntake(key, v)) { refreshViews(); renderData(); } });
     return b;
   };
-  return el('div', { class: 'dcard' }, el('h3', {}, t('Essen aufzeichnen')),
-    el('p', {}, t('Optional: Neben dem Stuhl auch grob eintragen, was du gegessen hast (z. B. „Pizza“). Im Verlauf siehst du dann zu jedem Eintrag, was du in den Stunden davor gegessen hast. Ausschalten blendet alles aus und löscht nichts.') + (S.standalone ? '' : ' ' + t('Die Einstellung gilt für alle Geräte, die auf diesen Server zugreifen.'))),
+  return card(title, el('p', {}, text + (S.standalone ? '' : ' ' + t('Die Einstellung gilt für alle Geräte, die auf diesen Server zugreifen.'))),
     el('div', { class: 'chips' }, mk(t('An'), true), mk(t('Aus'), false)),
-    ...(S.foodOn ? [el('p', { class: 'bk-2 mt' }, nF(activeFoods().length))] : []));
+    ...(S[prop] ? [el('p', { class: 'bk-2 mt' }, count())] : []));
 }
+export const foodCard = () => intakeCard('food', t('Essen aufzeichnen'), t('Optional: Neben dem Stuhl auch grob eintragen, was du gegessen hast (z. B. „Pizza“). Im Verlauf siehst du dann zu jedem Eintrag, was du in den Stunden davor gegessen hast. Ausschalten blendet alles aus und löscht nichts.'), () => nF(activeFoods().length));
+export const medCard = () => intakeCard('med', t('Medikamente aufzeichnen'), t('Optional: Einnahmen mit Name und Dosis eintragen, z. B. „Ibuprofen 400 mg“. Sie erscheinen im Verlauf und auf Wunsch im PDF-Bericht. Die App erinnert nicht an die Einnahme und prüft keine Wechselwirkungen. Ausschalten blendet alles aus und löscht nichts.'), () => nM(activeMeds().length));
 
 // Als App installieren (PWA): Knopf, wenn der Browser es anbietet (nur über HTTPS), sonst ein Hinweis
 function installRow(row) {
@@ -76,7 +80,8 @@ function iconRow(row) {
       el('img', { src: `icons/${v}/icon-192.png`, alt: '', width: 48, height: 48 }), el('span', {}, t(label)));
     b.addEventListener('click', async () => {
       if (cur === v) return;
-      try { await P.set({ icon: v }); paint(v); toast(t('Icon geändert. Der Startbildschirm zeigt es nach wenigen Sekunden.')); } catch { toast(t('Das hat nicht geklappt.')); }
+      try { await P.set({ icon: v }); paint(v); syncQuickAdd(); // die Einträge im Icon-Menü hängen am aktiven Icon
+        toast(t('Icon geändert. Der Startbildschirm zeigt es nach wenigen Sekunden.')); } catch { toast(t('Das hat nicht geklappt.')); }
     });
     return b;
   }));

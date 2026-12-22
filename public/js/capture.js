@@ -11,20 +11,22 @@ export const last = { consistency: 4, urge: 1, amount: 2, blood: 0, ...LS.get('l
 S.lastCons = last.consistency || 4;
 export const cap = { date: todayStr(), time: nowTime(), ...last, consistency: S.lastCons, pain: 0, mucus: 0, luft: 0, color: 1, note: '' };
 
-let stoolBox, foodBox;
-// Umschalter „Stuhl | Essen“ (nur sichtbar, wenn Essen in den Einstellungen eingeschaltet ist)
-// Steht im Essen-Feld schon etwas? Dann springt die App beim Zurückkehren nicht auf „Stuhl“ zurück.
-export const hasFoodDraft = () => !!(foodBox && foodBox.draft && foodBox.draft());
+let boxes = null; // { stool, food, med }
+// Umschalter „Stuhl | Essen | Medikament“ (nur sichtbar, wenn Essen oder Medikamente in den Einstellungen eingeschaltet sind)
+export const capModes = () => ['stool', ...(S.foodOn ? ['food'] : []), ...(S.medOn ? ['med'] : [])];
+// Steht im Feld für Essen oder Medikament schon etwas? Dann springt die App beim Zurückkehren nicht auf „Stuhl“ zurück.
+export const hasFoodDraft = () => !!boxes && (boxes.food.draft() || boxes.med.draft());
 export function paintCapMode(dir) {
-  if (!stoolBox) return;
-  const on = S.foodOn, food = on && S.capMode === 'food';
-  stoolBox.hidden = food; foodBox.hidden = !food;
+  if (!boxes) return;
+  const modes = capModes(), mode = modes.includes(S.capMode) ? S.capMode : 'stool';
+  for (const [k, b] of Object.entries(boxes)) b.hidden = k !== mode;
   const btn = $('#modeBtn'); // kleiner Knopf oben rechts, nur mit Symbolen (nur im Tab „Erfassen“ und nur mit Essen)
-  btn.hidden = !(on && S.tab === 'cap');
-  btn.querySelectorAll('.m').forEach((m) => { const sel = m.dataset.v === (food ? 'food' : 'stool'); m.classList.toggle('on', sel); });
-  if (food) foodBox.refresh();
+  btn.hidden = !(modes.length > 1 && S.tab === 'cap');
+  btn.classList.toggle('three', modes.length > 2);
+  btn.querySelectorAll('.m').forEach((m) => { m.hidden = !modes.includes(m.dataset.v); m.classList.toggle('on', m.dataset.v === mode); });
+  if (mode !== 'stool') boxes[mode].refresh();
   if (dir && !matchMedia('(prefers-reduced-motion: reduce)').matches) { // kleine Einblend-Bewegung in Wischrichtung
-    const shown = food ? foodBox : stoolBox;
+    const shown = boxes[mode];
     shown.classList.remove('slide-l', 'slide-r'); void shown.offsetWidth; shown.classList.add(dir === 'left' ? 'slide-l' : 'slide-r');
   }
 }
@@ -75,23 +77,28 @@ export function buildCapture() {
     S.capTouched = false; resetNow();
     toast(t('Gespeichert'));
   });
-  stoolBox = el('div', { class: 'capbox' }, form, el('div', { class: 'saverow' }, noteBtn, save));
-  foodBox = buildFoodBox(cap, () => { S.capTouched = false; resetNow(); });
+  const stool = el('div', { class: 'capbox' }, form, el('div', { class: 'saverow' }, noteBtn, save));
+  const saved = () => { S.capTouched = false; resetNow(); };
+  boxes = { stool, food: buildFoodBox(cap, saved), med: buildFoodBox(cap, saved, true) };
   const btn = $('#modeBtn');
-  btn.innerHTML = `<span class="m" data-v="stool" title="${t('Stuhl')}">${ICON.toilet}</span><span class="m" data-v="food" title="${t('Essen')}">${ICON.food}</span>`;
-  btn.addEventListener('click', () => { S.capMode = S.capMode === 'food' ? 'stool' : 'food'; paintCapMode(); });
-  $('#vCap').append(stoolBox, foodBox);
-  S.capDT = dtRow(cap, (touched) => { S.capTouched = touched; if (!foodBox.hidden) foodBox.refresh(); });
+  btn.innerHTML = `<span class="m" data-v="stool" title="${t('Stuhl')}">${ICON.toilet}</span><span class="m" data-v="food" title="${t('Essen')}">${ICON.food}</span><span class="m" data-v="med" title="${t('Medikament')}">${ICON.pill}</span>`;
+  btn.addEventListener('click', (ev) => { // bei zwei Arten umschalten, bei drei die angetippte wählen (Tastatur: die nächste)
+    const modes = capModes(), m = ev.target.closest('.m');
+    S.capMode = modes.length > 2 && m ? m.dataset.v : modes[(modes.indexOf(S.capMode) + 1) % modes.length];
+    paintCapMode();
+  });
+  $('#vCap').append(...Object.values(boxes));
+  S.capDT = dtRow(cap, (touched) => { S.capTouched = touched; for (const b of [boxes.food, boxes.med]) if (!b.hidden) b.refresh(); });
   attachModeSwipe($('#vCap'));
   paintCapMode();
 }
 
-// Wischen nach links = Essen, nach rechts = Stuhl (nur mit Touch/Stift und wenn Essen eingeschaltet ist)
+// Wischen nach links = nächste Art, nach rechts = vorherige (nur mit Touch/Stift)
 function attachModeSwipe(root) {
   let x0 = 0, y0 = 0, t0 = 0, on = false;
   root.addEventListener('pointerdown', (ev) => {
     const field = ev.target.closest('textarea, input, [contenteditable]'); // beim Tippen/Markieren im aktiven Feld nicht wischen
-    on = ev.pointerType !== 'mouse' && S.foodOn && !(field && document.activeElement === field);
+    on = ev.pointerType !== 'mouse' && capModes().length > 1 && !(field && document.activeElement === field);
     x0 = ev.clientX; y0 = ev.clientY; t0 = Date.now();
   });
   root.addEventListener('pointerup', (ev) => {
@@ -99,8 +106,8 @@ function attachModeSwipe(root) {
     on = false;
     const dx = ev.clientX - x0, dy = ev.clientY - y0;
     if (Math.abs(dx) < 60 || Math.abs(dx) < 1.6 * Math.abs(dy) || Date.now() - t0 > 800) return;
-    const to = dx < 0 ? 'food' : 'stool';
-    if (S.capMode !== to) { S.capMode = to; paintCapMode(dx < 0 ? 'left' : 'right'); }
+    const modes = capModes(), to = modes[Math.max(0, modes.indexOf(S.capMode)) + (dx < 0 ? 1 : -1)];
+    if (to) { S.capMode = to; paintCapMode(dx < 0 ? 'left' : 'right'); }
   });
   root.addEventListener('pointercancel', () => { on = false; });
 }

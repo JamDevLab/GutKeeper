@@ -472,6 +472,10 @@ body.kb .tabs { display: none; }
 
 /* Umschalter Stuhl | Essen oben rechts (nur Symbole) */
 .modebtn { display: flex; align-items: center; gap: 2px; height: 36px; padding: 3px; border-radius: 18px; background: var(--opt); flex: none; }
+.modebtn.three { gap: 0; }
+.modebtn.three .m { width: 27px; }
+@media (max-width: 380px) { .top:has(.modebtn.three:not([hidden])) .pick.date { font-size: 12.5px; letter-spacing: -.2px; padding: 0 4px; } }
+.modebtn .m[hidden] { display: none; }
 .modebtn .m { width: 29px; height: 30px; border-radius: 15px; display: grid; place-items: center; color: var(--mute); transition: background .12s, color .12s; }
 .modebtn .m svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .modebtn .m.on { background: var(--seg-on); color: var(--acc); box-shadow: 0 1px 4px rgba(0,0,0,.18); }
@@ -631,6 +635,13 @@ textarea.askin { height: auto; min-height: 96px; padding: 10px 14px; font: inher
 .onb-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px; }
 .onb-step { font-size: 13px; font-weight: 700; color: var(--acc); }
 .onb-skipall { margin-left: auto; padding: 8px 4px; color: var(--mute); font-size: 14px; text-decoration: underline; }
+.onb-bar { display: flex; gap: 4px; margin: 2px 4px 8px; flex: none; }
+.onb-bar i { flex: 1; height: 4px; border-radius: 2px; background: var(--opt); transition: background .2s; }
+.onb-bar i.on { background: var(--acc); }
+.onb-row { display: flex; gap: 12px; align-items: flex-start; margin: 0 0 12px; }
+.onb-ic { width: 36px; height: 36px; border-radius: 10px; flex: none; display: grid; place-items: center; background: var(--opt); color: var(--acc); }
+.onb-ic svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.onb-list { margin: 0 0 10px; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 14.5px; }
 .onb-note { margin: 0 4px; font-size: 13.5px; color: var(--mute); }
 .onb-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 14px 0 6px; }
 .onb-body h2 { margin: 0 4px; font-size: 24px; outline: none; }

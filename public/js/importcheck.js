@@ -34,7 +34,7 @@ export function originRelation(origin, ctx) {
 }
 
 export const entryKey = (e) => `${e.date} ${e.time} ${e.consistency} ${e.luft}`;
-export const foodKey = (f) => `${f.date} ${f.time} ${f.text.toLowerCase()}`;
+export const foodKey = (f) => `${f.date} ${f.time} ${f.text.toLowerCase()}${f.meal === 6 ? ' med' : ''}`; // 6 = MED (constants.js braucht den Browser)
 // Zeilen liegen in einfachen Objekten (id → Zeile): „__proto__“ & Co. dürfen nie als ID durchgehen
 export const okId = (id) => typeof id === 'string' && id.length >= 8 && id.length <= 64 && id !== '__proto__' && id !== 'constructor' && id !== 'prototype';
 

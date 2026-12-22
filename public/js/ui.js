@@ -63,6 +63,16 @@ export function showUpdateBanner() {
 }
 export function refreshViews() { paintBadge(); paintCapMode(); if (RENDER[S.tab]) RENDER[S.tab](); }
 
+// Neu zeichnen nach einem Abgleich im Hintergrund: Wer gerade in ein Feld tippt, soll Fokus und Tastatur nicht verlieren. Dann wird es nachgeholt.
+let waiting = false;
+export function refreshSoft() {
+  const a = document.activeElement;
+  if (!a || !a.matches('#vHist input, #vData input, #vData textarea')) { refreshViews(); return; }
+  if (waiting) return;
+  waiting = true;
+  a.addEventListener('blur', () => setTimeout(() => { waiting = false; refreshSoft(); }, 400), { once: true });
+}
+
 // Farbige Hervorhebung des Stuhldrangs im Verlauf pro Gerät ein-/ausschalten (Klasse am <html>, CSS dazu in style.css)
 export function applyUrgeColor() { document.documentElement.classList.toggle('no-urge-color', DEV.get('urgeColor', true) === false); }
 export function applyTheme(th) {

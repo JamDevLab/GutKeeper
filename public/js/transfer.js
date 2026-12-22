@@ -2,11 +2,11 @@
 import { askSheet } from './admin.js';
 import { iterOk, wrapText } from './cipher.js';
 import { LOC, fileBase, isDe, t } from './i18n.js';
-import { COLORS, mealLabel } from './constants.js';
+import { COLORS, MED, mealLabel } from './constants.js';
 import { apiFetch, serverConn } from './net.js';
 import { S } from './state.js';
-import { activeEntries, activeFoods, persist, persistFoods, scheduleSync, setFoodEnabled } from './store.js';
-import { DEV, LS, el, fmtD, nE, nF, openOverlay, pad, stampStr, uid } from './util.js';
+import { activeEntries, activeFoods, activeMeds, persist, persistFoods, scheduleSync, setIntake } from './store.js';
+import { DEV, LS, el, fmtD, nE, nF, nM, openOverlay, pad, stampStr, uid } from './util.js';
 import { cleanOrigin, fileKind, originRelation, planImport } from './importcheck.js';
 
 // Kopfzeile und Wörter der CSV-Ausgabe folgen der Sprache; beim Import werden beide Sprachen verstanden
@@ -58,12 +58,16 @@ export async function downloadApi(path, fallback) {
   } catch { S.dataMsg = t('Server nicht erreichbar.'); }
 }
 export const sorted = () => activeEntries().sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
-// Inhalt des JSON-Backups (Einträge und, falls vorhanden, Essen)
+// Inhalt des JSON-Backups (Einträge und, falls vorhanden, Essen und Medikamente)
 export function backupData(list) {
-  const foods = S.foodOn || activeFoods().length ? activeFoods().sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)).map(({ _d, ...f }) => f) : null;
+  const intake = [...activeFoods(), ...activeMeds()];
+  const foods = S.foodOn || S.medOn || intake.length ? intake.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)).map(({ _d, ...f }) => f) : null;
   return { app: 'gutkeeper', version: 1, exported_at: new Date().toISOString(), origin: originHeader(), entries: (list || sorted()).map(({ _d, ...e }) => e), ...(foods ? { foods } : {}) };
 }
-const backupMsg = (data, how) => t(how, { n: nE(data.entries.length) }) + (data.foods ? ' ' + t('Essen: {n}', { n: nF(data.foods.length) }) : '');
+const backupMsg = (data, how) => {
+  const med = (data.foods || []).filter((f) => f.meal === MED).length, food = (data.foods || []).length - med;
+  return t(how, { n: nE(data.entries.length) }) + (food || S.foodOn ? ' ' + t('Essen: {n}', { n: nF(food) }) : '') + (med || S.medOn ? ' ' + t('Medikamente: {n}', { n: nM(med) }) : '');
+};
 export function exportJson(list) {
   const data = backupData(list);
   download(`${fileBase()}-backup-${stampStr()}.json`, JSON.stringify(data, null, 1), 'application/json');
@@ -96,6 +100,15 @@ export function exportFoodCsv() {
   download(`${fileBase()}-${isDe ? 'essen' : 'food'}-${stampStr()}.csv`, '\ufeff' + head + '\n' + rows.join('\n') + '\n', 'text/csv');
   LS.set('lastBackup', Date.now());
   return t('{n} als CSV exportiert.', { n: nF(rows.length) });
+}
+
+// Medikamente als eigene CSV-Datei: Datum; Uhrzeit; Medikament
+export function exportMedCsv() {
+  const list = activeMeds().sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  const rows = list.map((f) => [f.date, f.time, csvQ(f.text)].join(';'));
+  download(`${fileBase()}-${isDe ? 'medikamente' : 'medication'}-${stampStr()}.csv`, '\ufeff' + (isDe ? 'datum;uhrzeit;medikament' : 'date;time;medication') + '\n' + rows.join('\n') + '\n', 'text/csv');
+  LS.set('lastBackup', Date.now());
+  return t('{n} als CSV exportiert.', { n: nM(rows.length) });
 }
 
 export const WORDS = { keiner: 0, keine: 0, kein: 0, nein: 0, leicht: 1, wenig: 1, mittel: 2, stark: 3, viel: 3,
@@ -143,15 +156,17 @@ export const ALIAS = { datum: 'date', date: 'date', uhrzeit: 'time', zeit: 'time
   luft: 'luft', wind: 'luft', gas: 'luft', blähungen: 'luft', farbe: 'color', color: 'color', colour: 'color',
   notiz: 'note', note: 'note', bemerkung: 'note', kommentar: 'note',
   // Essen-CSV (eigene Datei, getrennt vom Stuhl)
-  mahlzeit: 'meal', meal: 'meal', essen: 'text', speise: 'text', gericht: 'text', food: 'text', text: 'text' };
-// Mahlzeit im Klartext (deutsch/englisch) oder als Zahl 0–5
-export const MEAL_WORDS = { frühstück: 1, fruehstueck: 1, breakfast: 1, mittag: 2, mittagessen: 2, lunch: 2, abend: 3, abendessen: 3, dinner: 3, supper: 3, snack: 4, zwischenmahlzeit: 4, getränk: 5, getraenk: 5, drink: 5, beverage: 5 };
+  mahlzeit: 'meal', meal: 'meal', essen: 'text', speise: 'text', gericht: 'text', food: 'text', text: 'text',
+  // Medikamente-CSV
+  medikament: 'med', medikamente: 'med', medication: 'med', medicine: 'med' };
+// Mahlzeit im Klartext (deutsch/englisch) oder als Zahl 0–6 (6 = Medikament)
+export const MEAL_WORDS = { frühstück: 1, fruehstueck: 1, breakfast: 1, mittag: 2, mittagessen: 2, lunch: 2, abend: 3, abendessen: 3, dinner: 3, supper: 3, snack: 4, zwischenmahlzeit: 4, getränk: 5, getraenk: 5, drink: 5, beverage: 5, medikament: 6, medication: 6 };
 export function mealOf(v) {
   const t = String(v == null ? '' : v).trim().toLowerCase();
   if (!t) return 0;
   if (t in MEAL_WORDS) return MEAL_WORDS[t];
   const n = Math.trunc(Number(t));
-  return Number.isFinite(n) && n >= 0 && n <= 5 ? n : 0;
+  return Number.isFinite(n) && n >= 0 && n <= MED ? n : 0;
 }
 // Eine CSV gehört zum Essen, wenn sie Essens-Spalten hat und keine Stuhl-Spalten
 const isFoodCsv = (rows) => rows.length > 0 && rows.some((r) => r.text !== undefined) && !rows.some((r) => ['consistency', 'luft', 'blood', 'pain', 'mucus'].some((k) => r[k] !== undefined));
@@ -174,7 +189,8 @@ export function parseCsv(text) {
   if (!rows.length) return [];
   let cols = rows[0].map((h) => ALIAS[h.toLowerCase()]), start = 1;
   if (!cols.includes('date')) { cols = POS; start = /^\d/.test(rows[0][0] || '') ? 0 : 1; }
-  return rows.slice(start).map((c) => { const r = {}; cols.forEach((k, i) => { if (k && c[i] !== undefined) r[k] = unprotect(c[i]); }); return r; });
+  return rows.slice(start).map((c) => { const r = {}; cols.forEach((k, i) => { if (k && c[i] !== undefined) r[k] = unprotect(c[i]); });
+    return r.med === undefined ? r : { date: r.date, time: r.time, text: r.med, meal: MED }; });
 }
 
 // Passwortgeschützte Datei (AES-256-GCM, Schlüssel per PBKDF2) im Browser entschlüsseln
@@ -255,7 +271,7 @@ const normFood = (r) => {
   return date && time && text ? { date, time, text, meal: mealOf(r.meal) } : null;
 };
 // Plan für die aktuellen lokalen Daten (Vorschau und Import benutzen denselben)
-const planFor = (info, newIds) => planImport(info.rows, info.foodRows, { newIds, entries: S.entries, foods: S.foods, activeEntries: activeEntries(), activeFoods: activeFoods(), normEntry: (r) => normalize(r), normFood, now: Date.now() });
+const planFor = (info, newIds) => planImport(info.rows, info.foodRows, { newIds, entries: S.entries, foods: S.foods, activeEntries: activeEntries(), activeFoods: [...activeFoods(), ...activeMeds()], normEntry: (r) => normalize(r), normFood, now: Date.now() });
 
 // Vorschau vor dem Import. Liefert die gewählte Art ('merge' | 'new') oder null bei „Abbrechen“.
 function askPreview(info) {
@@ -295,7 +311,7 @@ function askPreview(info) {
       body.replaceChildren(...[
         el('p', { class: 'bk-2 impfile' }, info.name), originInfo(),
         c.entries ? block(t('Einträge in der Datei'), c.entries, c.added, c.updated, c.dupE, c.badE) : null,
-        c.foods ? block(t('Essen in der Datei'), c.foods, c.fAdded, c.fUpd, c.dupF, c.badF) : null,
+        c.foods ? block(info.foodRows.some((r) => mealOf(r && r.meal) === MED) ? t('Essen und Medikamente in der Datei') : t('Essen in der Datei'), c.foods, c.fAdded, c.fUpd, c.dupF, c.badF) : null,
         c.from ? el('p', { class: 'bk-2' }, t('Zeitraum: {a} bis {b}', { a: fmtD(c.from), b: fmtD(c.to) })) : null,
         nothing ? el('p', { class: 'warn' }, t('Aus dieser Datei gibt es nichts zu importieren.')) : null,
         c.hasIds ? el('div', { class: 'impmode' }, el('div', { class: 'setlbl' }, t('Beim Import')),
@@ -316,13 +332,16 @@ async function applyImport(plan) {
   if (c.foods) {
     for (const o of plan.foods) { const id = o.id || uid(); S.foods[id] = { id, ...o.row, updated_at: o.upd || Date.now(), deleted: o.deleted, _d: 1 }; }
     persistFoods();
-    if ((c.fAdded || c.fUpd) && !S.foodOn) await setFoodEnabled(true); // sonst bliebe das importierte Essen unsichtbar
+    // sonst bliebe das Importierte unsichtbar
+    if (!S.foodOn && plan.foods.some((o) => o.row.meal !== MED)) await setIntake('food', true);
+    if (!S.medOn && plan.foods.some((o) => o.row.meal === MED)) await setIntake('med', true);
   }
   persist(); scheduleSync();
   const tail = (c.dup ? ', ' + t('{n} schon vorhanden', { n: c.dup }) : '') + (c.bad ? ', ' + t('{n} ungültig', { n: c.bad }) : '') + '.';
   const upText = (u) => (u ? ', ' + t('{n} aktualisiert', { n: u }) : '');
-  if (!c.entries && c.foods) return t('Essen: {n} neu', { n: c.fAdded }) + upText(c.fUpd) + tail;
-  return t('Import: {n} neu', { n: c.added }) + upText(c.updated) + (c.foods ? ', ' + t('Essen: {n} neu', { n: c.fAdded }) + upText(c.fUpd) : '') + tail;
+  const foodText = () => (plan.foods.some((o) => o.row.meal === MED) ? t('Essen und Medikamente: {n} neu', { n: c.fAdded }) : t('Essen: {n} neu', { n: c.fAdded })) + upText(c.fUpd);
+  if (!c.entries && c.foods) return foodText() + tail;
+  return t('Import: {n} neu', { n: c.added }) + upText(c.updated) + (c.foods ? ', ' + foodText() : '') + tail;
 }
 
 // Datei einlesen, Vorschau zeigen und erst nach Bestätigung importieren. Liefert die Meldung für die Oberfläche.

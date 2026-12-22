@@ -1,7 +1,7 @@
-// Geführter Einstieg (optional, standardmäßig aus): ein Vollbild-Dialog mit den wichtigsten Einstellungen beim ersten Start.
+// Geführter Einstieg (optional): ein Vollbild-Dialog mit den wichtigsten Einstellungen beim ersten Start.
 // Standardmäßig an; abschalten kann ihn der Betreiber: Server über ONBOARDING=0 (/api/config meldet onboarding: false), serverlose Version/APK beim Bauen
 // (ONBOARDING=0 bei build:static bzw. build-apk lässt den Meta-Tag „gutkeeper-onboarding“ weg, siehe net.js).
-// Er erscheint einmal je Konto und Gerät: Das Merkzeichen „onboarded“ liegt im kontobezogenen Speicher (LS, Namensraum je Konto).
+// Er erscheint einmal je Konto und Gerät (mit „Einstellungen abgleichen“ einmal je Konto): Das Merkzeichen „onboarded“ liegt im kontobezogenen Speicher (LS, Namensraum je Konto).
 // Alle Einstellungen nutzen die vorhandenen Funktionen der Optionen; hier steht nur der Ablauf.
 import { askAutoPassword, askNewPin, passwordForm } from './admin.js';
 import { lockAvailable, lockOn, setPin } from './applock.js';
@@ -11,20 +11,25 @@ import { bioDisable, bioEnable, bioEnabled, bioHintMsg, bioSupported, bioUnavail
 import { remindDays, setRemindDays } from './bkprefs.js';
 import { enableFlow } from './e2ee-ui.js';
 import { supported as e2eeSupported } from './e2ee.js';
-import { LANG, langChosen, setLang, t } from './i18n.js';
+import { LANG, appName, langChosen, setLang, t } from './i18n.js';
 import { LANGS } from './langs.js';
 import { onboardingBaked } from './net.js';
 import { S } from './state.js';
-import { activeFoods, setFoodEnabled } from './store.js';
+import { fileInput, pickFile } from './opt-backup.js';
+import { connectServer } from './opt-server.js';
+import { setPrefsSync } from './opt-storage.js';
+import { prefsOn } from './prefs.js';
+import { canPrompt, inApk, isInstalled, isIos, promptInstall } from './pwa.js';
+import { activeEntries, activeFoods, activeMeds, intakeOn, setIntake, sync } from './store.js';
 import { applyTheme, refreshViews, toast } from './ui.js';
-import { DEV, LS, el, openOverlay } from './util.js';
+import { DEV, ICON, LS, el, nE, openOverlay } from './util.js';
 
 // Eingeschaltet? Eingebaut (Build) oder vom Server gemeldet (auch bei einer mit Server verbundenen App)
 export const onboardingOn = () => onboardingBaked || !!(S.config && S.config.onboarding);
 const isDone = () => !!LS.get('onboarded', false);
 // Nach einem Sprachwechsel im Einstieg (Neuladen): wieder beim Sprachschritt weitermachen, ohne Einblend-Animation
 const RESUME = 'gutkeeper.onbLang';
-const resumeLang = (() => { try { const v = sessionStorage.getItem(RESUME) === '1'; sessionStorage.removeItem(RESUME); return v; } catch { return false; } })();
+let resume = (() => { try { const v = sessionStorage.getItem(RESUME) || ''; sessionStorage.removeItem(RESUME); return v; } catch { return ''; } })(); // '1' oder 'all' (erneut gezeigt)
 const markDone = () => LS.set('onboarded', true);
 
 // Auswahl-Chips (wie in den Optionen). cur() liefert den tatsächlichen Zustand, pick() darf scheitern (dann bleibt die alte Auswahl).
@@ -43,13 +48,58 @@ const lbl = (text) => el('div', { class: 'setlbl' }, text);
 const para = (text, cls = '') => el('p', { class: cls }, text);
 const dbtn = (label, fn, cls = '') => { const b = el('button', { type: 'button', class: 'dbtn ' + cls }, label); b.addEventListener('click', fn); return b; };
 
-// Die Schritte: applies() entscheidet beim Start, ob der Schritt nötig ist (nicht, wenn nicht möglich oder schon eingestellt).
+// Die Schritte: can() = hier möglich, needed() = noch nicht eingestellt (beim erneuten Zeigen aus „Über“ zählt nur can()), info = nur Text.
 // Für die letzte Seite: value() = aktueller Stand in wenigen Worten, where() = Seite in den Optionen (Name wie im Menü, siehe data.js)
 const multi = () => !!(S.config && S.config.multi);
 const onOff = (v) => (v ? t('An') : t('Aus'));
 const STEPS = [
-  { // 0. Eigenes Passwort (nur Konten, die der Admin angelegt bzw. deren Passwort er zurückgesetzt hat: er kennt es noch)
-    applies: () => !!(S.me && S.me.pwTemp),
+  { // Sprache und Darstellung. Ein Sprachwechsel lädt die App neu; der Einstieg steht danach wieder auf diesem Schritt, jetzt in der
+    // neuen Sprache (Merker in sessionStorage), und der Neustart wird ausgeblendet statt sichtbar zu flackern.
+    lang: true,
+    needed: () => !langChosen || resume || DEV.get('theme', undefined) === undefined,
+    title: () => t('Sprache und Darstellung'),
+    value: () => `${LANGS.find((l) => l.code === LANG).name}, ${{ light: t('Hell'), dark: t('Dunkel') }[DEV.get('theme', null)] || t('Automatisch')}`,
+    where: () => t('App'),
+    render(box, ctx) {
+      let want = LANG;
+      box.append(lbl('Sprache / Language'), chips(LANGS.map((l) => [l.code, l.name]), () => want, (v) => {
+        want = v; // Auswahl sofort zeigen, nicht erst nach dem Neuladen
+        try { sessionStorage.setItem(RESUME, ctx.all ? 'all' : '1'); } catch { /* ohne Merker beginnt der Einstieg nach dem Neuladen von vorn */ }
+        document.documentElement.classList.add('reloading');
+        setTimeout(() => setLang(v), 160);
+      }), el('div', { class: 'setrow' }, lbl(t('Darstellung')),
+        chips([[null, t('Automatisch')], ['light', t('Hell')], ['dark', t('Dunkel')]], () => DEV.get('theme', null) || null, (v) => { DEV.set('theme', v); applyTheme(v); }),
+        para(t('„Automatisch“ folgt der Einstellung deines Geräts.'), 'bk-2')));
+    },
+  },
+  { // Kurz erklärt: was die App kann und wo die Daten liegen
+    info: true,
+    title: () => t('Willkommen bei {name}', { name: appName(S.config) }),
+    render(box) {
+      const row = (icon, name, text) => el('div', { class: 'onb-row' }, el('span', { class: 'onb-ic', html: icon }), el('div', {}, el('b', {}, name), el('div', { class: 'bk-2' }, text)));
+      box.append(para(t('Ein Tagebuch für deinen Stuhlgang, mit dem du Muster erkennst und beim Arzttermin genaue Angaben hast.')),
+        row(ICON.plus, t('Erfassen'), t('Ein Eintrag dauert wenige Sekunden. Die Konsistenz wählst du nach der Bristol-Skala von 1 (hart) bis 7 (flüssig).')),
+        row(ICON.list, t('Verlauf'), t('Alle Einträge nach Tagen. Antippen zum Bearbeiten, nach links wischen zum Löschen.')),
+        row(ICON.stats, t('Statistik'), t('Häufigkeit, Konsistenz, Kalender und Rückblick.')),
+        row(ICON.gear, t('Optionen'), t('PDF-Bericht für die Arztpraxis, Sicherung und alle Einstellungen.')),
+        para(S.standalone ? t('Deine Einträge bleiben auf diesem Gerät.') : t('Deine Einträge liegen auf diesem Gerät und auf deinem Server. Er sichert sie täglich automatisch.'), 'onb-where-data'));
+    },
+  },
+  { // Schon Daten vorhanden? (Gerätewechsel, eigener Server)
+    can: () => S.standalone,
+    needed: () => !activeEntries().length,
+    title: () => t('Hast du schon Einträge?'),
+    value: () => (activeEntries().length ? t('{n} gespeichert', { n: nE(activeEntries().length) }) : t('Neu begonnen')),
+    where: () => t('Sicherung und Import'),
+    render(box, ctx) {
+      if (activeEntries().length) box.append(para(t('{n} gespeichert', { n: nE(activeEntries().length) }) + '.'));
+      const file = fileInput(ctx.rerender);
+      box.append(para(t('Beim Wechsel von einem anderen Gerät kannst du deine Einträge gleich übernehmen. Sonst geht es einfach weiter.')),
+        el('div', { class: 'drow' }, dbtn(t('Backup-Datei einlesen …'), () => pickFile(file)), dbtn(t('Mit Server verbinden …'), () => connectServer())), file);
+    },
+  },
+  { // Eigenes Passwort (nur Konten, die der Admin angelegt bzw. deren Passwort er zurückgesetzt hat: er kennt es noch)
+    can: () => !!(S.me && S.me.pwTemp),
     title: () => t('Eigenes Passwort festlegen'),
     value: () => (S.me && S.me.pwTemp ? t('Noch nicht geändert') : t('Geändert')),
     where: () => t('Konto und Sicherheit'),
@@ -61,45 +111,21 @@ const STEPS = [
         passwordForm((m, ok) => { if (ok) ctx.rerender(); else { msg.textContent = m; msg.hidden = false; } }));
     },
   },
-  { // 1a. Sprache (nur, wenn auf diesem Gerät noch nicht gewählt). Umschalten lädt die App neu; der Einstieg steht danach wieder
-    // auf diesem Schritt, jetzt in der neuen Sprache (Merker in sessionStorage), und der Neustart wird ausgeblendet statt sichtbar zu flackern.
-    lang: true,
-    applies: () => !langChosen || resumeLang,
-    title: () => 'Sprache / Language',
-    value: () => LANGS.find((l) => l.code === LANG).name,
+  { // Essen und Medikamente (schon an, z. B. durch FOOD_DEFAULT oder vorhandene Einträge: nichts zu fragen)
+    needed: () => !intakeOn() && !activeFoods().length && !activeMeds().length,
+    title: () => t('Was möchtest du aufzeichnen?'),
+    value: () => [t('Stuhl'), ...(S.foodOn ? [t('Essen')] : []), ...(S.medOn ? [t('Medikamente')] : [])].join(', '),
     where: () => t('App'),
     render(box) {
-      let want = LANG;
-      box.append(chips(LANGS.map((l) => [l.code, l.name]), () => want, (v) => {
-        want = v; // Auswahl sofort zeigen, nicht erst nach dem Neuladen
-        try { sessionStorage.setItem(RESUME, '1'); } catch { /* ohne Merker beginnt der Einstieg nach dem Neuladen beim nächsten Schritt */ }
-        document.documentElement.classList.add('reloading');
-        setTimeout(() => setLang(v), 160);
-      }));
+      const onOffChips = (key, cur) => chips([[true, t('An')], [false, t('Aus')]], cur, async (v) => { if (await setIntake(key, v)) refreshViews(); });
+      box.append(para(t('Der Stuhlgang ist immer dabei. Zusätzlich möglich:')),
+        el('div', { class: 'setrow' }, lbl(t('Essen')), onOffChips('food', () => S.foodOn), para(t('Grobe Angaben wie „Pizza“. Im Verlauf siehst du zu jedem Eintrag, was du davor gegessen hast.'), 'bk-2')),
+        el('div', { class: 'setrow' }, lbl(t('Medikamente')), onOffChips('med', () => S.medOn), para(t('Einnahmen mit Name und Dosis, auf Wunsch auch im PDF-Bericht. Die App erinnert nicht an die Einnahme.'), 'bk-2')));
     },
   },
-  { // 1. Darstellung
-    applies: () => DEV.get('theme', undefined) === undefined,
-    title: () => t('Darstellung'),
-    value: () => ({ light: t('Hell'), dark: t('Dunkel') }[DEV.get('theme', null)] || t('Automatisch')),
-    where: () => t('App'),
-    render(box) {
-      box.append(para(t('Wie soll die App aussehen? „Automatisch“ folgt der Einstellung deines Geräts.')),
-        chips([[null, t('Automatisch')], ['light', t('Hell')], ['dark', t('Dunkel')]], () => DEV.get('theme', null) || null, (v) => { DEV.set('theme', v); applyTheme(v); }));
-    },
-  },
-  { // 2. Essen (schon an, z. B. durch FOOD_DEFAULT oder vorhandene Einträge: nichts zu fragen)
-    applies: () => !S.foodOn && !activeFoods().length,
-    title: () => t('Essen aufzeichnen'),
-    value: () => onOff(S.foodOn),
-    where: () => t('App'),
-    render(box) {
-      box.append(para(t('Optional: Neben dem Stuhl auch grob eintragen, was du gegessen hast (z. B. „Pizza“). Im Verlauf siehst du dann zu jedem Eintrag, was du in den Stunden davor gegessen hast. Ausschalten blendet alles aus und löscht nichts.')),
-        chips([[true, t('An')], [false, t('Aus')]], () => S.foodOn, async (v) => { if (await setFoodEnabled(v)) refreshViews(); }));
-    },
-  },
-  { // 3. App-Sperre (lokale PIN), danach optional Fingerabdruck/Gesicht
-    applies: () => lockAvailable() && !lockOn(),
+  { // App-Sperre (lokale PIN), danach optional Fingerabdruck/Gesicht
+    can: lockAvailable,
+    needed: () => !lockOn(),
     title: () => t('App-Sperre'),
     value: () => (lockOn() ? (bioEnabled() ? t('PIN und Fingerabdruck / Gesicht') : t('PIN')) : t('Nicht eingerichtet')),
     where: () => (multi() ? t('Konto und Sicherheit') : t('Sicherheit')),
@@ -129,8 +155,9 @@ const STEPS = [
       });
     },
   },
-  { // 4. Ende-zu-Ende-Verschlüsselung (nur mit Server, falls möglich und noch aus)
-    applies: () => !S.standalone && !S.offline && e2eeSupported() && S.e2eeServer === false && !S.dataKey && !S.needKey,
+  { // Ende-zu-Ende-Verschlüsselung (nur mit Server, falls möglich und noch aus)
+    can: () => !S.standalone && !S.offline && e2eeSupported() && !S.needKey && (S.e2eeServer === false || !!S.dataKey),
+    needed: () => !S.dataKey,
     title: () => t('Ende-zu-Ende-Verschlüsselung'),
     value: () => (S.dataKey ? t('An') : t('Nicht eingerichtet')),
     where: () => t('Verschlüsselung'),
@@ -140,18 +167,29 @@ const STEPS = [
         el('div', { class: 'drow' }, dbtn(t('Verschlüsselung einschalten …'), async () => { await enableFlow(); if (S.dataKey) ctx.rerender(); }, 'primary')));
     },
   },
-  { // 5. Backups: serverlos die Erinnerung (und in der Android-App das automatische Backup), mit Server nur ein Hinweis
-    applies: () => !S.offline && (!S.standalone || (DEV.get('bkRemind', undefined) === undefined && DEV.get('autoBk', undefined) === undefined)),
+  { // Einstellungen zwischen Geräten abgleichen (nur mit Server)
+    can: () => !S.standalone && !S.offline && !!S.me && S.me.prefs !== undefined,
+    needed: () => !prefsOn(),
+    title: () => t('Einstellungen abgleichen'),
+    value: () => onOff(prefsOn()),
+    where: () => t('Speicher und Server'),
+    render(box) {
+      box.append(para(t('Deine Einträge sind auf allen Geräten gleich. Auf Wunsch gilt das auch für Schlagwörter, angeheftete Speisen, Ansichtseinstellungen und die Angaben für den PDF-Bericht.')),
+        chips([[true, t('An')], [false, t('Aus')]], prefsOn, setPrefsSync),
+        para(S.dataKey ? t('Auch diese Daten sind Ende-zu-Ende-verschlüsselt.') : t('Diese Daten liegen dann lesbar auf dem Server, auch Name und Geburtsdatum, falls gemerkt.'), 'bk-2'));
+    },
+  },
+  { // Backups ohne Server: Erinnerung und in der Android-App das automatische Backup (mit Server sichert dieser, siehe Willkommen)
+    can: () => S.standalone,
+    needed: () => DEV.get('bkRemind', undefined) === undefined && DEV.get('autoBk', undefined) === undefined,
     title: () => t('Backups'),
     value: () => {
-      if (!S.standalone) return t('Der Server sichert automatisch');
       const d = remindDays(), parts = [d ? t('Erinnerung nach {n} Tagen', { n: d }) : t('Erinnerung aus')];
       if (autoAvailable() && autoDays() > 0) parts.push(t('automatisches Backup an'));
       return parts.join(', ');
     },
     where: () => t('Sicherung und Import'),
     render(box, ctx) {
-      if (!S.standalone) { box.append(para(t('Der Server legt regelmäßig automatisch Backups an. Eigene Sicherungen als Datei kannst du jederzeit erstellen.'))); return; }
       box.append(para(t('Deine Einträge liegen nur auf diesem Gerät. Geht es verloren oder wird die App gelöscht, sind sie weg. Sichere sie deshalb ab und zu als Datei mit Passwort (Optionen → Sicherung und Import) und lege sie woanders ab, z. B. in einer Cloud oder auf dem PC.')),
         el('div', { class: 'setrow' }, lbl(t('Backup-Erinnerung')),
           chips([[0, t('Aus')], [7, t('{n} Tage', { n: 7 })], [14, t('{n} Tage', { n: 14 })], [30, t('{n} Tage', { n: 30 })]], remindDays, setRemindDays),
@@ -167,34 +205,58 @@ const STEPS = [
         para(t('Tipp: Mit Passwort ist die Datei verschlüsselt. Sie bleibt auch erhalten, wenn die App gelöscht wird, liegt aber auf dem Handy. Kopiere sie ab und zu woanders hin.'), 'bk-2')));
     },
   },
+  { // Schneller eintragen: Widget und Icon-Menü (Android-App) bzw. Installation der Web-App
+    info: true,
+    can: () => inApk() || (isInstalled() ? !isIos() : canPrompt() || isIos()),
+    title: () => t('Schneller eintragen'),
+    render(box, ctx) {
+      if (inApk()) {
+        box.append(para(t('Auf dem Startbildschirm geht es ohne Umweg zum Eintrag:')),
+          el('ul', { class: 'onb-list' }, el('li', {}, t('Widget: lange auf eine freie Stelle drücken, „Widgets“ wählen und GutKeeper suchen.')), el('li', {}, t('Icon-Menü: lange auf das App-Icon drücken.'))),
+          para(t('Widget und Menü zeigen nur Knöpfe, keine Einträge.'), 'bk-2'));
+      } else if (isInstalled()) box.append(para(t('Auf Android: Drücke lange auf das App-Icon, um direkt einen Eintrag zu beginnen.')));
+      else if (canPrompt()) box.append(para(t('Als App installiert startet GutKeeper vom Startbildschirm und ohne Browserleiste.')), el('div', { class: 'drow' }, dbtn(t('Installieren'), async () => { await promptInstall(); ctx.rerender(); }, 'primary')));
+      else box.append(para(t('Safari: Teilen-Symbol, dann „Zum Home-Bildschirm“.')));
+    },
+  },
 ];
 
 // Letzte Seite: nur das, was die Schritte oben abgedeckt haben (die gezeigten Schritte), und wo man es später ändert (Menü „Optionen“)
 function finalPage(box, steps) {
   box.append(para(t('Das hast du eingestellt. Ändern kannst du alles jederzeit im Tab „Optionen“:')),
-    el('ul', { class: 'onb-where' }, steps.map((s) => el('li', {}, el('div', {}, el('b', {}, s.title()), ' · ', s.value()),
+    el('ul', { class: 'onb-where' }, steps.filter((s) => !s.info).map((s) => el('li', {}, el('div', {}, el('b', {}, s.title()), ' · ', s.value()),
       el('div', { class: 'bk-2' }, t('Ändern unter Optionen → {p}', { p: s.where() }))))));
 }
 
+const possible = (s) => !s.can || s.can();
 let starting = false;
 // Dialog zeigen, falls eingeschaltet, noch nicht erledigt und die App nicht gesperrt ist. Aufruf nach dem Start und nach jedem Entsperren/Anmelden.
 export async function maybeOnboard() {
-  if (starting || !onboardingOn() || isDone() || S.locked || document.querySelector('.onbov')) return;
+  const all = resume === 'all';
+  if (starting || (!all && (!onboardingOn() || isDone())) || S.locked || document.querySelector('.onbov')) return;
   starting = true;
   try {
     // Mit Server zuerst den Kontostand holen (Essen, Verschlüsselung), sonst fragt der Dialog nach Dingen, die schon eingestellt sind
-    if (!S.standalone && !S.offline) { await refreshMe(); if (S.locked) return; }
-    const steps = STEPS.filter((s) => s.applies());
-    if (!steps.length) { markDone(); return; }
-    open(steps);
-  } finally { starting = false; }
+    if (!S.standalone && !S.offline) {
+      await refreshMe();
+      if (S.me && S.me.prefs) await sync(); // Einstellungen anderer Geräte übernehmen, auch „Einstieg erledigt“
+      if (S.locked || (!all && isDone())) return;
+    }
+    const steps = STEPS.filter((s) => possible(s) && (all || !s.needed || s.needed()));
+    if (steps.every((s) => s.info)) { markDone(); return; }
+    open(steps, all);
+  } finally { starting = false; resume = ''; }
 }
+// Aus „Über“: alle möglichen Schritte noch einmal, auch schon eingestellte
+export const restartOnboarding = () => open(STEPS.filter(possible), true);
 
-function open(steps) {
-  let i = resumeLang ? Math.max(0, steps.findIndex((s) => s.lang)) : 0;
+function open(steps, all) {
+  const resumed = !!resume;
+  let i = resumed ? Math.max(0, steps.findIndex((s) => s.lang)) : 0;
   const total = steps.length;
   const stepLbl = el('span', { class: 'onb-step' });
   const skipAll = el('button', { type: 'button', class: 'onb-skipall' }, t('Alles überspringen'));
+  const bar = el('div', { class: 'onb-bar', 'aria-hidden': 'true' }, steps.map(() => el('i')));
   const body = el('div', { class: 'onb-body' });
   const note = el('p', { class: 'onb-note' }, t('Alles lässt sich später unter Optionen ändern.')); // auf der letzten Seite steht das ausführlicher im Text
   const back = el('button', { type: 'button', class: 'onb-back' }, t('Zurück'));
@@ -202,14 +264,14 @@ function open(steps) {
   const next = el('button', { type: 'button', class: 'primary' }, t('Weiter'));
   const btns = el('div', { class: 'btns' }, back, skip, next);
   const sheet = el('div', { class: 'sheet onb', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('Erste Schritte') },
-    el('div', { class: 'onb-top' }, stepLbl, skipAll),
+    el('div', { class: 'onb-top' }, stepLbl, skipAll), bar,
     note, body, btns);
   // Jeder Ausgang (Fertig, „Alles überspringen“, Zurück-Taste/Wischgeste, Esc) markiert den Einstieg als erledigt und schließt ihn.
   // Zurück-Taste = „Alles überspringen“: Wer die App so verlässt, will ihn nicht, und er soll nicht bei jedem Start wiederkommen.
   const finish = () => { markDone(); if (ov.isConnected) ov.remove(); };
   const ov = openOverlay(sheet, finish);
   ov.classList.add('onbov');
-  if (resumeLang) ov.classList.add('noanim');
+  if (resumed) ov.classList.add('noanim');
   skipAll.addEventListener('click', finish);
   // Esc schließt nur, wenn der Einstieg das oberste Fenster ist (nicht ein darüberliegender Dialog wie die PIN-Eingabe)
   document.addEventListener('keydown', function esc(ev) {
@@ -222,9 +284,10 @@ function open(steps) {
     const box = el('div', { class: 'dcard' });
     const head = el('h2', { tabindex: '-1' }, last ? t('Fertig') : steps[i].title());
     body.append(head, box);
-    if (last) finalPage(box, steps); else steps[i].render(box, { rerender: draw });
+    if (last) finalPage(box, steps); else steps[i].render(box, { rerender: draw, all });
     stepLbl.textContent = last ? '' : t('Schritt {i} von {n}', { i: i + 1, n: total });
-    skipAll.hidden = last; skip.hidden = last; note.hidden = last; back.hidden = i === 0; // vor dem ersten Schritt gibt es kein Zurück
+    bar.querySelectorAll('i').forEach((x, k) => x.classList.toggle('on', k <= i));
+    skipAll.hidden = last; skip.hidden = last || !!steps[i].info; note.hidden = last; back.hidden = i === 0; // vor dem ersten Schritt gibt es kein Zurück
     next.textContent = last ? t('Fertig') : t('Weiter');
     head.focus({ preventScroll: true }); // Bildschirmleser lesen die neue Überschrift vor
   };

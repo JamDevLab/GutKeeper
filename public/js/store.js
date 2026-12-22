@@ -4,10 +4,11 @@ import { handleUnauthorized } from './auth.js';
 import { apiFetch, serverConn } from './net.js';
 import { decodeRows, encodeRows, monthFloor, onModeMismatch } from './e2ee.js';
 import { vault } from './vault.js';
-import { renderData } from './data.js';
 import { S } from './state.js';
-import { refreshViews, toast } from './ui.js';
+import { applyUrgeColor, refreshSoft, toast } from './ui.js';
 import { okId } from './importcheck.js';
+import { MED } from './constants.js';
+import { prefsIn, prefsOut } from './prefs.js';
 import { $, DEV, LS, uid, ymd } from './util.js';
 
 let storageWarned = false;
@@ -66,7 +67,11 @@ export function setDeleted(id, flag) {
 
 /* ---- Essen (optional): eigener Speicherbereich, gleicher Abgleich ---- */
 export const persistFoods = () => { if (!(LS.set('foods', S.foods) && LS.set('foodSeq', S.foodSeq))) warnFull(); };
-export const activeFoods = () => Object.values(S.foods).filter((f) => !f.deleted);
+export const isMed = (f) => f.meal === MED;
+export const activeFoods = () => Object.values(S.foods).filter((f) => !f.deleted && !isMed(f));
+export const activeMeds = () => Object.values(S.foods).filter((f) => !f.deleted && isMed(f));
+export const intakeOn = () => S.foodOn || S.medOn;
+export const shownIntake = () => [...(S.foodOn ? activeFoods() : []), ...(S.medOn ? activeMeds() : [])]; // was gerade eingeblendet ist
 export const getFood = (id) => S.foods[id];
 export const foodFields = (s) => ({ date: s.date, time: s.time, meal: Number(s.meal) || 0, text: String(s.text || '').replace(/\s+/g, ' ').trim().slice(0, 200) });
 export function addFood(s) {
@@ -81,34 +86,45 @@ export function setFoodDeleted(id, flag) {
   S.foods[id] = { ...S.foods[id], deleted: flag ? 1 : 0, updated_at: Date.now(), _d: 1 };
   persistFoods(); scheduleSync();
 }
-// „Essen aufzeichnen“ ein-/ausschalten: mit Server für alle Geräte (Server-Einstellung), ohne Server nur lokal
-export async function setFoodEnabled(on) {
-  if (noServer()) { S.foodOn = on; LS.set('foodOn', on); return true; }
+// Einstellungen des Kontos, die der Server meldet (Anmeldung, /api/me, Abgleich). true = etwas hat sich geändert
+export function applyFlags(r) {
+  let changed = false;
+  for (const [k, prop] of [['food', 'foodOn'], ['med', 'medOn']]) {
+    if (typeof r[k] === 'boolean' && r[k] !== S[prop]) { S[prop] = r[k]; LS.set(prop, r[k]); changed = true; }
+  }
+  if (changed) document.dispatchEvent(new Event('gutkeeper:flags'));
+  return changed;
+}
+// Essen ('food') oder Medikamente ('med') aufzeichnen: mit Server für alle Geräte (Server-Einstellung), ohne Server nur lokal
+export async function setIntake(key, on) {
+  if (noServer()) { applyFlags({ [key]: on }); return true; }
   try {
-    const r = await apiFetch('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ food: on }) });
+    const r = await apiFetch('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ [key]: on }) });
     if (r.status === 401) { handleUnauthorized(); return false; }
     if (!r.ok) throw new Error('HTTP ' + r.status);
-    S.foodOn = !!(await r.json()).food; LS.set('foodOn', S.foodOn);
-    if (S.foodOn) scheduleSync(0);
+    const now = await r.json();
+    if (typeof now[key] !== 'boolean') { toast(t('Der Server kennt diese Einstellung noch nicht. Aktualisiere zuerst den Server.')); return false; }
+    applyFlags(now);
+    if (on) scheduleSync(0);
     return true;
   } catch { toast(t('Server nicht erreichbar')); return false; }
 }
-// Alle Essens-Einträge löschen (mit Server als „gelöscht“ markieren, damit andere Geräte nachziehen)
-export function wipeFoods() {
-  if (S.standalone) S.foods = {};
-  else { const now = Date.now(); for (const f of Object.values(S.foods)) if (!f.deleted) S.foods[f.id] = { ...f, deleted: 1, updated_at: now, _d: 1 }; }
+// Alle Essens-Einträge bzw. Medikamente löschen (mit Server als „gelöscht“ markieren, damit andere Geräte nachziehen)
+export function wipeFoods(med = false) {
+  if (S.standalone) S.foods = Object.fromEntries(Object.entries(S.foods).filter(([, f]) => isMed(f) !== med));
+  else { const now = Date.now(); for (const f of Object.values(S.foods)) if (!f.deleted && isMed(f) === med) S.foods[f.id] = { ...f, deleted: 1, updated_at: now, _d: 1 }; }
   persistFoods(); scheduleSync();
 }
-// Zuletzt gegessene Speisen (ohne Doppelte) als Schnellauswahl
-export function recentFoods(n = (S.config && S.config.recentFoods) || 8) { // Anzahl aus data/settings.json (Server), sonst 8
+// Zuletzt gegessene Speisen bzw. eingenommene Medikamente (ohne Doppelte) als Schnellauswahl
+export function recentFoods(med = false, n = (S.config && S.config.recentFoods) || 8) { // Anzahl aus data/settings.json (Server), sonst 8
   const seen = new Set(), out = [];
-  for (const f of activeFoods().sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time))) {
+  for (const f of (med ? activeMeds() : activeFoods()).sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time))) {
     const k = f.text.toLowerCase(); if (!k || seen.has(k)) continue;
     seen.add(k); out.push(f.text); if (out.length >= n) break;
   }
   return out;
 }
-const foodPending = () => (S.foodOn && !S.noFoodSync ? Object.values(S.foods).filter((f) => f._d).length : 0);
+const foodPending = () => (intakeOn() && !S.noFoodSync ? Object.values(S.foods).filter((f) => f._d).length : 0);
 
 /* ---- Synchronisation ---- */
 export const pendingCount = () => Object.values(S.entries).filter((e) => e._d).length + foodPending();
@@ -141,7 +157,7 @@ export async function sync() {
     persist(); persistFoods(); DEV.set('server', { ...conn, adopt: false });
   }
   const sent = Object.values(S.entries).filter((e) => e._d).slice(0, 1000).map(({ _d, ...e }) => e);
-  const withFood = S.foodOn && !S.noFoodSync; // Essen nur abgleichen, wenn es auf diesem Gerät eingeschaltet ist
+  const withFood = intakeOn() && !S.noFoodSync; // Essen und Medikamente nur abgleichen, wenn eines davon eingeschaltet ist
   const foodSent = withFood ? Object.values(S.foods).filter((f) => f._d).slice(0, 1000).map(({ _d, ...f }) => f) : [];
   const ctrl = new AbortController();
   const to = setTimeout(() => ctrl.abort(), 8000);
@@ -155,7 +171,7 @@ export async function sync() {
       LS.set('epoch', S.epoch); LS.set('wipe', false); persist();
     }
     const e2 = !!S.dataKey, cut = cutoff();
-    const r = await post('/api/sync', { since: S.seq, epoch: S.epoch, e2ee: e2, minDate: cut ? (e2 ? monthFloor(cut) : cut) : null, changes: e2 ? await encodeRows('e', sent) : sent,
+    const r = await post('/api/sync', { since: S.seq, epoch: S.epoch, e2ee: e2, minDate: cut ? (e2 ? monthFloor(cut) : cut) : null, changes: e2 ? await encodeRows('e', sent) : sent, prefs: await prefsOut(),
       ...(withFood ? { foodSince: S.foodSeq, foodChanges: e2 ? await encodeRows('f', foodSent) : foodSent } : {}) });
     if (r.status === 401) { handleUnauthorized(); return; }
     if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -170,7 +186,7 @@ export async function sync() {
       const kept = Object.keys(keepE).length + Object.keys(keepF).length;
       if (kept) toast(t('{n} nicht gesendete Einträge bleiben erhalten und werden gesendet.', { n: kept }));
       S.entries = keepE; S.seq = 0; S.foods = keepF; S.foodSeq = 0; S.epoch = data.epoch; LS.set('epoch', S.epoch); persist(); persistFoods(); S.online = true;
-      refreshViews(); scheduleSync(100); return;
+      refreshSoft(); scheduleSync(100); return;
     }
     let failed = 0;
     if (e2) { // Chiffretext aus dem Server entschlüsseln; was sich nicht entschlüsseln lässt (falscher Schlüssel), wird übersprungen
@@ -190,10 +206,11 @@ export async function sync() {
       if (!l || !l._d || s.updated_at >= l.updated_at) S.entries[s.id] = s; // neuerer Stand gewinnt
     }
     let foodChanged = false;
-    if (typeof data.food === 'boolean' && data.food !== S.foodOn) { // auf einem anderen Gerät ein- oder ausgeschaltet
-      S.foodOn = data.food; foodChanged = true; if (S.foodOn) scheduleSync(100); LS.set('foodOn', S.foodOn);
-    }
-    if (S.foodOn && !withFood && !S.noFoodSync) S.syncAgain = true; // Essen wurde erst während dieses Abgleichs eingeschaltet (z. B. frisches Gerät): gleich nachholen
+    if (applyFlags(data)) { foodChanged = true; if (intakeOn()) S.syncAgain = true; } // auf einem anderen Gerät ein- oder ausgeschaltet
+    const pr = await prefsIn(data.prefs);
+    if (pr.changed) { foodChanged = true; applyUrgeColor(); }
+    if (pr.again) S.syncAgain = true;
+    if (intakeOn() && !withFood && !S.noFoodSync) S.syncAgain = true; // Essen wurde erst während dieses Abgleichs eingeschaltet (z. B. frisches Gerät): gleich nachholen
     if (withFood) {
       if (data.foodSeq === undefined) S.noFoodSync = true; // älterer Server ohne Essen: nicht endlos erneut senden
       else {
@@ -207,13 +224,13 @@ export async function sync() {
     if (S.epoch !== data.epoch) { S.epoch = data.epoch; LS.set('epoch', S.epoch); }
     const purged = purgeOld();
     S.seq = data.seq; persist(); S.online = true;
-    if (data.changes.length || (data.drops || []).length || purged || foodChanged) refreshViews();
+    if (data.changes.length || (data.drops || []).length || purged || foodChanged) refreshSoft();
   } catch {
     S.online = false;
   } finally {
     clearTimeout(to); S.syncing = false; paintDot();
     if (S.syncAgain) { S.syncAgain = false; scheduleSync(100); }
-    if (S.tab === 'data') renderData();
+    if (S.tab === 'data') refreshSoft();
     if (pendingCount() && S.online) scheduleSync(1000);
   }
 }

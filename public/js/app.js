@@ -6,6 +6,7 @@ import { boot, showLock } from './auth.js';
 import { buildCapture, hasFoodDraft, resetNow } from './capture.js';
 import { LANG, appName, t } from './i18n.js';
 import { maybeOnboard } from './onboarding.js';
+import { initQuickAdd } from './quickadd.js';
 import { S } from './state.js';
 import { paintDot, purgeOld, scheduleSync, sync } from './store.js';
 import { VIEWS, applyTheme, applyUrgeColor, showTab, showUpdateBanner, toast } from './ui.js';
@@ -15,7 +16,7 @@ document.documentElement.lang = LANG;
 document.title = appName(S.config);
 $('#syncBtn').setAttribute('aria-label', t('Jetzt synchronisieren'));
 $('#syncLbl').textContent = t('Jetzt synchronisieren');
-$('#modeBtn').setAttribute('aria-label', t('Zwischen Stuhl und Essen wechseln'));
+$('#modeBtn').setAttribute('aria-label', t('Art des Eintrags wechseln'));
 $('#tabCap').innerHTML = ICON.plus + '<span>' + t('Erfassen') + '</span>';
 $('#tabHist').innerHTML = ICON.list + '<span>' + t('Verlauf') + '</span>';
 $('#tabStat').innerHTML = ICON.stats + '<span>' + t('Statistik') + '</span>';
@@ -32,6 +33,7 @@ applyTheme(DEV.get('theme', null));
 applyUrgeColor();
 buildCapture();
 showTab('cap');
+initQuickAdd();
 paintDot();
 purgeOld();
 boot().then(maybeOnboard); // geführter Einstieg (optional), falls nicht gesperrt
@@ -59,7 +61,7 @@ document.addEventListener('visibilitychange', () => {
   // Wieder geöffnet (auch aus dem Hintergrund): auf der Startseite „Erfassen“ beginnen, wenn so eingestellt.
   // Nicht nach einem Dateiauswahl- oder Teilen-Dialog der App selbst (z. B. Import): dort soll das Ergebnis sichtbar bleiben.
   const stay = byApp; byApp = false;
-  if (!stay && DEV.get('homeOnOpen', true) && S.hiddenAt && Date.now() - S.hiddenAt > 5000) goHome();
+  if (!stay && DEV.get('homeOnOpen', true) && S.hiddenAt && Date.now() - S.hiddenAt > 5000 && Date.now() - (S.quickAt || 0) > 3000) goHome();
   // Nur die lokale App-Sperre (PIN dieses Geräts) greift; die Server-Sitzung bleibt bestehen, bis man sich abmeldet
   if (lockOn() && !S.locked && S.hiddenAt && Date.now() - S.hiddenAt > lockAfter() * 1000) { showLock(); return; }
   if (S.locked) return;

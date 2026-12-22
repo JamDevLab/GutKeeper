@@ -4,6 +4,7 @@ import { S } from './state.js';
 import { inApk } from './pwa.js';
 import { appVersion, serverConn } from './net.js';
 import { cmpVersion, versionMismatch } from './version.js';
+import { restartOnboarding } from './onboarding.js';
 import { toast, updateShown } from './ui.js';
 import { ICON, el, openOverlay } from './util.js';
 
@@ -74,6 +75,7 @@ export function aboutCard() {
     el('p', {}, `GutKeeper · ${verText}${t('Lizenz: GNU AGPL-3.0 · Copyright © 2026 JamDevLab')}`),
     ...(warn ? [el('p', { class: 'warn' }, warn)] : []),
     el('div', { class: 'menu about-links' },
+      actRow(t('Einführung noch einmal zeigen'), t('Die ersten Schritte mit den wichtigsten Einstellungen'), restartOnboarding),
       actRow(t('Nach Updates suchen'), t('Fragt github.com nach der neuesten Version, nur beim Tippen'), checkGithub),
       ...('serviceWorker' in navigator && !inApk() ? [actRow(t('Web-App neu laden'), t('Holt geänderte Dateien vom eigenen Server'), checkUpdate)] : []),
       extRow(t('Fehler melden oder Idee vorschlagen'), t('GitHub-Issues'), REPO + '/issues/new/choose'),

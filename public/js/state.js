@@ -14,9 +14,9 @@ export const S = {
   entries: LS.get('entries', {}), seq: LS.get('seq', 0), epoch: LS.get('epoch', null),
   // Essen (optional, eigener Speicherbereich und eigener Änderungszähler)
   // „Essen aufzeichnen“: mit Server gilt die Einstellung des Servers für alle Geräte, ohne Server nur dieses Gerät
-  foods: LS.get('foods', {}), foodSeq: LS.get('foodSeq', 0), foodOn: !!LS.get('foodOn', false), noFoodSync: false, // mit Server: Einstellung des Kontos (vom Server gemeldet und hier zwischengespeichert)
+  foods: LS.get('foods', {}), foodSeq: LS.get('foodSeq', 0), foodOn: !!LS.get('foodOn', false), medOn: !!LS.get('medOn', false), noFoodSync: false, // mit Server: Einstellung des Kontos (vom Server gemeldet und hier zwischengespeichert)
   dataOpen: DEV.get('dataOpen', {}), optPage: 'home', importMode: 'merge', // welche Bereiche aufgeklappt sind / welche Unterseite im Tab „Optionen“ offen ist
-  capMode: 'stool', histKind: ['stool', 'both', 'food'].includes(DEV.get('histKind', 'stool')) ? DEV.get('histKind', 'stool') : 'stool',
+  capMode: 'stool', histKind: DEV.get('histKind', 'stool'),
   statOpen: false, // Statistik: Einzelwerte unter „Auffälligkeiten“ aufgeklappt (nur diese Sitzung)
   histQ: '', histSearch: false, // Essen-Suche im Verlauf (Text, aufgeklappt), nur für diese Sitzung
   histWarn: false, // Verlauf nur mit Auffälligkeiten (Blut, Schleim, Farbe rot/schwarz), nur für diese Sitzung

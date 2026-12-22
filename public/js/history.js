@@ -7,9 +7,9 @@ import { buildFilters, flt, foodMatch, getRange, inRange, isWarn, periodLabel, s
 import { S } from './state.js';
 import { ensureRemote, remoteNeed, remoteNote } from './remote.js';
 import { openFoodSheet } from './food.js';
-import { activeFoods, setDeleted, setFoodDeleted } from './store.js';
+import { intakeOn, isMed, setDeleted, setFoodDeleted, shownIntake } from './store.js';
 import { toast } from './ui.js';
-import { $, ICON, addDays, el, fmtN, nF, parseD, todayStr, ymd, DEV, openOverlay } from './util.js';
+import { $, ICON, addDays, el, fmtN, nF, nM, parseD, todayStr, ymd, DEV, openOverlay } from './util.js';
 
 export function dayLabel(ds) {
   const today = todayStr();
@@ -107,8 +107,8 @@ export function rowEl(e) {
     const n = c.querySelector('.rnote'); n.hidden = !n.hidden; infoBtn.classList.toggle('on', !n.hidden);
   });
   const wrap = el('div', { class: 'swrap' }, el('div', { class: 'acts' }, edit, del), c);
-  // Mit Essen: Tippen öffnet die Detailansicht (Essen davor, Stift zum Bearbeiten); sonst direkt das Bearbeiten-Fenster
-  const openRow = () => (S.foodOn ? openDetail('stool', e.id) : openSheet(e.id));
+  // Mit Essen oder Medikamenten: Tippen öffnet die Detailansicht (Essen davor, Stift zum Bearbeiten); sonst direkt das Bearbeiten-Fenster
+  const openRow = () => (intakeOn() ? openDetail('stool', e.id) : openSheet(e.id));
   attachSwipe(c, openRow); rowKeys(c, openRow, del);
   onAct(edit, () => { closeOpen(); openSheet(e.id); });
   onAct(del, () => {
@@ -130,14 +130,15 @@ function rowKeys(c, open, del) {
   });
 }
 
-// Essen im Verlauf
+// Essen und Medikamente im Verlauf
 export function foodRowEl(f) {
+  const med = isMed(f);
   const edit = el('button', { class: 'e', 'aria-label': t('Bearbeiten'), html: ICON.edit });
   const del = el('button', { class: 'd', 'aria-label': t('Löschen'), html: ICON.trash });
   const c = el('div', { class: 'srow food' },
     el('div', { class: 'time' }, f.time),
-    el('div', { class: 'badge fb', html: ICON.food }),
-    el('div', { class: 'txt' }, el('div', { class: 't1' }, el('span', { class: 'nm wrapname' }, f.text || '–')), f.meal ? el('div', { class: 't2' }, mealLabel(f.meal)) : null));
+    el('div', { class: 'badge fb', html: med ? ICON.pill : ICON.food }),
+    el('div', { class: 'txt' }, el('div', { class: 't1' }, el('span', { class: 'nm wrapname' }, f.text || '–')), f.meal ? el('div', { class: 't2' }, med ? t('Medikament') : mealLabel(f.meal)) : null));
   const wrap = el('div', { class: 'swrap' }, el('div', { class: 'acts' }, edit, del), c);
   const openRow = () => openDetail('food', f.id);
   attachSwipe(c, openRow); rowKeys(c, openRow, del);
@@ -145,7 +146,7 @@ export function foodRowEl(f) {
   onAct(del, () => {
     closeOpen();
     collapse(wrap, () => { setFoodDeleted(f.id, true); renderHist(); });
-    toast(t('Essen gelöscht'), t('Rückgängig'), () => { setFoodDeleted(f.id, false); S.justAdded = f.id; renderHist(); });
+    toast(med ? t('Medikament gelöscht') : t('Essen gelöscht'), t('Rückgängig'), () => { setFoodDeleted(f.id, false); S.justAdded = f.id; renderHist(); });
   });
   markNew(wrap, f.id);
   return wrap;
@@ -153,7 +154,7 @@ export function foodRowEl(f) {
 const AFTER = [12, 24, 48]; // Zeitfenster für Stuhlgänge nach dem gesuchten Essen (Stunden)
 const afterH = () => (AFTER.includes(DEV.get('histAfter', 48)) ? DEV.get('histAfter', 48) : 48);
 function foodSearch(kind) { // Suche nach Essen; bei „Beides“ zusätzlich die Stuhlgänge im gewählten Zeitfenster danach
-  const input = el('input', { type: 'search', class: 'optsearch', placeholder: t('Essen suchen …'), 'aria-label': t('Essen suchen'), autocomplete: 'off', enterkeyhint: 'search', value: S.histQ });
+  const input = el('input', { type: 'search', class: 'optsearch', placeholder: searchName(kind) + ' …', 'aria-label': searchName(kind), autocomplete: 'off', enterkeyhint: 'search', value: S.histQ });
   input.addEventListener('input', () => { S.histQ = input.value; renderHist(true); });
   if (kind !== 'both') return input;
   // Zeitfenster als kleiner Knopf rechts im Suchfeld; die Wahl im eigenen Fenster statt im Android-Auswahlmenü des <select>
@@ -191,8 +192,8 @@ function periodSheet() { // Inhalt wie die Zeitraum-Leiste der Statistik (buildF
 }
 function kindSheet() {
   let ov = null;
-  const chips = el('div', { class: 'chips' }, KINDS.map(([v, label]) => {
-    const b = el('button', { type: 'button', class: 'chip' + (S.histKind === v ? ' on' : '') }, label);
+  const chips = el('div', { class: 'chips' }, kinds().map(([v, label]) => {
+    const b = el('button', { type: 'button', class: 'chip' + (curKind() === v ? ' on' : '') }, label);
     b.addEventListener('click', () => {
       S.histKind = v; DEV.set('histKind', v);
       if (v === 'stool') { S.histSearch = false; S.histQ = ''; } // die Suche gilt dem Essen: bei „Stuhl“ zuklappen statt still ignorieren
@@ -202,7 +203,10 @@ function kindSheet() {
   }));
   ov = pickSheet(t('Anzeigen'), chips);
 }
-const KINDS = [['stool', t('Stuhl')], ['both', t('Beides')], ['food', t('Essen')]];
+const kinds = () => (!intakeOn() ? [['stool', t('Stuhl')]] : [['stool', t('Stuhl')], ['both', S.foodOn && S.medOn ? t('Alles') : t('Beides')],
+  ...(S.foodOn ? [['food', t('Essen')]] : []), ...(S.medOn ? [['med', t('Medikamente')]] : [])]);
+const curKind = () => (kinds().some(([v]) => v === S.histKind) ? S.histKind : 'stool'); // die gemerkte Wahl kann inzwischen ausgeschaltet sein
+const searchName = (kind) => (kind === 'med' || !S.foodOn ? t('Medikament suchen') : kind === 'food' || !S.medOn ? t('Essen suchen') : t('Essen oder Medikament suchen'));
 const pill = (label, aria, fn) => { // Filter als Pille mit Pfeil; öffnet ein Auswahlfenster
   const b = el('button', { type: 'button', class: 'chip fpill', 'aria-label': aria, 'aria-haspopup': 'dialog' }, label);
   b.insertAdjacentHTML('beforeend', ICON.down);
@@ -212,14 +216,14 @@ const pill = (label, aria, fn) => { // Filter als Pille mit Pfeil; öffnet ein A
 function pillRow() { // eine Zeile: Zeitraum, Anzeige (Stuhl/Beides/Essen) und die Lupe für die Essen-Suche
   const lab = periodLabel();
   const row = el('div', { class: 'chips kindchips' }, pill(lab, t('Zeitraum') + ': ' + lab, periodSheet));
-  if (!S.foodOn) return row;
-  const kl = KINDS.find(([v]) => v === S.histKind)[1];
+  if (!intakeOn()) return row;
+  const kl = kinds().find(([v]) => v === curKind())[1];
   row.append(pill(kl, t('Anzeigen') + ': ' + kl, kindSheet));
   if (S.histWarn) return row;
-  const lens = el('button', { type: 'button', class: 'chip lens' + (S.histSearch ? ' on' : ''), 'aria-label': t('Essen suchen'), 'aria-expanded': String(S.histSearch), html: ICON.search + (S.histSearch ? ICON.up : '') }); // Pfeil nach oben: ein Tipp klappt die Suche wieder zu
+  const lens = el('button', { type: 'button', class: 'chip lens' + (S.histSearch ? ' on' : ''), 'aria-label': searchName(curKind()), 'aria-expanded': String(S.histSearch), html: ICON.search + (S.histSearch ? ICON.up : '') }); // Pfeil nach oben: ein Tipp klappt die Suche wieder zu
   lens.addEventListener('click', () => {
     S.histSearch = !S.histSearch; S.histQ = '';
-    if (S.histSearch && S.histKind === 'stool') { S.histKind = 'both'; DEV.set('histKind', 'both'); } // Suche gilt dem Essen
+    if (S.histSearch && curKind() === 'stool') { S.histKind = 'both'; DEV.set('histKind', 'both'); } // Suche gilt dem Essen
     renderHist();
     if (S.histSearch) { const i = $('#vHist input[type=search]'); if (i) i.focus(); }
   });
@@ -227,7 +231,7 @@ function pillRow() { // eine Zeile: Zeitraum, Anzeige (Stuhl/Beides/Essen) und d
   return row;
 }
 
-export const viewKey = () => JSON.stringify([flt.mode, flt.month, flt.year, flt.from, flt.to, S.foodOn ? S.histKind : '', !!S.histWarn, S.histQ, afterH()]);
+export const viewKey = () => JSON.stringify([flt.mode, flt.month, flt.year, flt.from, flt.to, curKind(), !!S.histWarn, S.histQ, afterH()]);
 export function renderHist(partial = false) {
   const root = $('#vHist');
   const oldList = $('.list', root), key = viewKey();
@@ -239,17 +243,18 @@ export function renderHist(partial = false) {
   const need = remoteNeed(range), again = () => { if (S.tab === 'hist') renderHist(true); };
   ensureRemote(need, again);
   const note = remoteNote(need, again);
-  const kind = S.foodOn ? S.histKind : 'stool'; // was angezeigt wird: Stuhl, beides oder nur Essen
+  const kind = curKind(); // was angezeigt wird: Stuhl, beides, nur Essen oder nur Medikamente
   const q = kind === 'stool' || S.histWarn || !S.histSearch ? '' : S.histQ.trim(); // Essen-Suche
   let list = inRange().filter((e) => !S.histWarn || isWarn(e)).sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
-  const foods = kind === 'stool' || S.histWarn ? [] : activeFoods().filter((f) => f.date >= range.from && f.date <= range.to && (!q || foodMatch(f, q)));
+  const foods = kind === 'stool' || S.histWarn ? [] : shownIntake().filter((f) => (kind === 'both' || isMed(f) === (kind === 'med')) && f.date >= range.from && f.date <= range.to && (!q || foodMatch(f, q)));
   if (q && kind === 'both') list = stoolsAfter(list, foods, afterH());
   const cnt = (k) => list.filter((e) => e[k]).length;
   const stools = list.filter((e) => e.consistency > 0).length;
   const [blood, mucus, pain, luft] = [cnt('blood'), cnt('mucus'), cnt('pain'), cnt('luft')];
   const warnChip = S.histWarn ? el('button', { type: 'button', class: 'chip on wchip' }, t('Auffälligkeiten'), el('span', { class: 'x', 'aria-hidden': 'true' }, ' ×')) : null;
   if (warnChip) { warnChip.setAttribute('aria-label', t('Filter Auffälligkeiten entfernen')); warnChip.addEventListener('click', () => { S.histWarn = false; renderHist(); }); }
-  const summary = kind === 'food' && !S.histWarn ? el('div', { class: 'summary' }, el('span', {}, nF(foods.length))) : el('div', { class: 'summary' },
+  const nMed = foods.filter(isMed).length, nFood = foods.length - nMed;
+  const summary = (kind === 'food' || kind === 'med') && !S.histWarn ? el('div', { class: 'summary' }, el('span', {}, kind === 'med' ? nM(nMed) : nF(nFood))) : el('div', { class: 'summary' },
     warnChip,
     el('span', {}, el('b', {}, stools.toLocaleString(LOC)), ' ' + (stools === 1 ? t('Stuhlgang') : t('Stuhlgänge'))),
     S.histWarn || q ? null : el('span', {}, t('Ø') + ' ', el('b', {}, fmtN(stools / days)), ' ' + t('pro Tag')), // gefiltert ergibt ein Tagesschnitt keinen Sinn
@@ -257,11 +262,11 @@ export function renderHist(partial = false) {
     mucus ? el('span', {}, el('b', {}, mucus + '×'), ' ' + t('Schleim')) : null,
     pain ? el('span', {}, el('b', {}, pain + '×'), ' ' + t('Schmerzen')) : null,
     luft ? el('span', {}, el('b', {}, luft + '×'), ' ' + t('Luft')) : null,
-    kind === 'both' ? el('span', {}, nF(foods.length)) : null);
+    ...(kind === 'both' ? [[nFood, t('Essen')], [nMed, t('Medikamente')]].filter(([n]) => n).map(([n, x]) => el('span', {}, el('b', {}, n + '×'), ' ' + x)) : []));
 
   const body = el('div', { class: 'list' });
-  const all = [...(kind === 'food' ? [] : list).map((e) => ({ e, d: e.date, k: e.date + e.time })), ...foods.map((f) => ({ f, d: f.date, k: f.date + f.time }))].sort((a, b) => b.k.localeCompare(a.k));
-  if (!all.length) body.append(el('div', { class: 'empty' }, q ? t('Kein Essen mit „{q}“ in diesem Zeitraum.', { q }) : t('Keine Einträge in diesem Zeitraum.')));
+  const all = [...(kind === 'food' || kind === 'med' ? [] : list).map((e) => ({ e, d: e.date, k: e.date + e.time })), ...foods.map((f) => ({ f, d: f.date, k: f.date + f.time }))].sort((a, b) => b.k.localeCompare(a.k));
+  if (!all.length) body.append(el('div', { class: 'empty' }, q ? t('Nichts mit „{q}“ in diesem Zeitraum.', { q }) : t('Keine Einträge in diesem Zeitraum.')));
   const byDay = new Map();
   for (const x of all) { if (!byDay.has(x.d)) byDay.set(x.d, []); byDay.get(x.d).push(x); }
   const dayList = [...byDay]; let idx = 0;
@@ -282,7 +287,7 @@ export function renderHist(partial = false) {
   if (note) body.append(note); // Hinweis zu älteren Einträgen steht am Ende der Seite, damit er nichts verdeckt
   body.dataset.key = key;
   const parts = [summary, body].filter(Boolean);
-  if (keep) root.append(...parts); else { const filters = el('div', { class: 'filters' }, pillRow()); if (S.foodOn && S.histSearch && kind !== 'stool' && !S.histWarn) filters.append(foodSearch(kind)); root.append(filters, ...parts); }
+  if (keep) root.append(...parts); else { const filters = el('div', { class: 'filters' }, pillRow()); if (intakeOn() && S.histSearch && kind !== 'stool' && !S.histWarn) filters.append(foodSearch(kind)); root.append(filters, ...parts); }
   while (body.scrollHeight < prevScroll + body.clientHeight + 300 && more()); // Scrollposition nach Änderungen halten
   body.scrollTop = prevScroll;
 }

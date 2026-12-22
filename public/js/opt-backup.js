@@ -2,8 +2,8 @@
 import { LOC, t } from './i18n.js';
 import { loadRemote } from './remote.js';
 import { S } from './state.js';
-import { activeFoods, cutoff, viewEntries } from './store.js';
-import { exportCsv, exportJson, exportJsonEncrypted, importFile, exportFoodCsv, sorted } from './transfer.js';
+import { activeFoods, activeMeds, cutoff, viewEntries } from './store.js';
+import { exportCsv, exportJson, exportJsonEncrypted, importFile, exportFoodCsv, exportMedCsv, sorted } from './transfer.js';
 import { askAutoPassword, askWhole, askSheet } from './admin.js';
 import { bioEnabled, bioUnlock } from './bio.js';
 import { refreshViews, toast } from './ui.js';
@@ -15,14 +15,14 @@ import { renderData } from './data.js';
 import { btn, card, chipSet, exRow, more, show } from './opt-ui.js';
 import { askOldPin } from './opt-lock.js';
 
-const pickFile = (file) => { S.stayOnReturn = Date.now(); file.click(); }; // nach der Auswahl auf dieser Seite bleiben (siehe app.js)
-function fileInput() {
+export const pickFile = (file) => { S.stayOnReturn = Date.now(); file.click(); }; // nach der Auswahl auf dieser Seite bleiben (siehe app.js)
+export function fileInput(done = renderData) {
   const file = el('input', { type: 'file', accept: '.json,.csv,text/csv,application/json', hidden: true });
   file.addEventListener('change', async () => {
     const f = file.files[0]; if (!f) return;
     let failed = false;
     try { S.dataMsg = await importFile(f); } catch (err) { S.dataMsg = t('Import fehlgeschlagen: ') + err.message; failed = !!err.message; }
-    file.value = ''; refreshViews(); renderData();
+    file.value = ''; refreshViews(); done();
     // Die Meldung steht oben auf der Seite; dorthin scrollen, damit man sie sieht (Fehler zusätzlich als Hinweis unten)
     const l = $('#vData .list'); if (l && S.dataMsg) l.scrollTop = 0;
     if (failed) toast(S.dataMsg);
@@ -108,17 +108,17 @@ const autoRow = () => {
 };
 // Roter Punkt an dem, was man antippen soll, solange ein Backup fällig ist (wie am Tab „Optionen“)
 const dotted = (b) => { if (backupIsDue()) b.classList.add('alert'); return b; };
-export const saveCard = () => { const solo = S.standalone, hasFood = S.foodOn || activeFoods().length; return card(t('Sichern (Export)'),
+export const saveCard = () => { const solo = S.standalone, hasFood = S.foodOn || activeFoods().length, hasMed = S.medOn || activeMeds().length; return card(t('Sichern (Export)'),
   el('p', { class: 'bk-2' }, lastBkText() + ' ' + t('(auf diesem Gerät)')),
   ...(solo ? [el('p', {}, t('Deine Einträge liegen nur auf diesem Gerät. Sichere sie regelmäßig als Datei und bewahre sie woanders auf, z. B. in einer Cloud oder auf dem PC.'))] : [el('p', { class: 'bk-2' }, t('Mit Server werden auch ältere Einträge gesichert, die nicht auf diesem Gerät liegen.'))]),
   el('div', { class: 'drow' }, dotted(btn(t('Als JSON mit Passwort'), encryptedBackup, 'primary'))),
-  el('p', { class: 'bk-2' }, t('Eine Datei mit allen Einträgen und dem Essen. Lässt sich später wieder vollständig einlesen. Beim Import fragt die App nach dem Passwort.')),
+  el('p', { class: 'bk-2' }, t('Eine Datei mit allen Einträgen, auch Essen und Medikamenten. Lässt sich später wieder vollständig einlesen. Beim Import fragt die App nach dem Passwort.')),
   more('nopw', t('Ohne Passwort sichern'),
     exRow(t('JSON ohne Passwort'), t('Jeder, der die Datei bekommt, kann sie lesen. Nur sinnvoll, wenn sie auf deinem eigenen Gerät bleibt.'),
       btn(t('Ohne Passwort sichern'), async () => { const l = await exportEntries(); if (l) show(exportJson(l)); }))),
   more('fmt', t('Weitere Formate'),
-    exRow(t('Als Tabelle'), hasFood ? t('CSV für Tabellenprogramme. Das Essen ist eine eigene Datei, beim Import wird sie automatisch erkannt.') : t('CSV für Tabellenprogramme.'),
-      btn(hasFood ? t('Stuhl (CSV)') : t('CSV'), async () => { const l = await exportEntries(); if (l) show(exportCsv(l)); }), ...(hasFood ? [btn(t('Essen (CSV)'), () => show(exportFoodCsv()))] : [])))); };
+    exRow(t('Als Tabelle'), hasFood || hasMed ? t('CSV für Tabellenprogramme. Essen und Medikamente sind eigene Dateien, beim Import werden sie automatisch erkannt.') : t('CSV für Tabellenprogramme.'),
+      btn(hasFood || hasMed ? t('Stuhl (CSV)') : t('CSV'), async () => { const l = await exportEntries(); if (l) show(exportCsv(l)); }), ...(hasFood ? [btn(t('Essen (CSV)'), () => show(exportFoodCsv()))] : []), ...(hasMed ? [btn(t('Medikamente (CSV)'), () => show(exportMedCsv()))] : [])))); };
 // Erinnerung und automatisches Backup: eigener Bereich, nur ohne Server
 export const remindCard = () => (!S.standalone ? null : card(autoAvailable() ? t('Erinnerung und Automatik') : t('Backup-Erinnerung'),
     el('div', { class: 'setrow' }, ...(autoAvailable() ? [el('div', { class: 'setlbl' }, t('Backup-Erinnerung'))] : []),

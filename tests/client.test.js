@@ -265,3 +265,52 @@ todayStr = () => '2026-01-10', ymd = (d) => d.toISOString().slice(0, 10), addDay
   assert.deepEqual(stoolsAfter(list, [e('2026-01-01', '12:00')]), [list[1], list[2]]);
   assert.deepEqual(stoolsAfter(list, []), []);
 });
+
+test('Einstellungen abgleichen: zwei Geräte, neuere Änderung gewinnt, unbekannte Werte bleiben erhalten', async () => {
+  const fake = `const mk = (n) => ({ get: (k, d) => { const v = globalThis.__store[n][k]; return v === undefined ? d : JSON.parse(v); }, set: (k, v) => { globalThis.__store[n][k] = JSON.stringify(v); } });
+    const LS = mk('ls'), DEV = mk('dev'), S = {}, open = null, seal = null;`;
+  const P = await load(src('prefs.js').replace(/^import .*$/gm, '').replace(/^/, fake));
+  const dev = () => ({ ls: {}, dev: {} });
+  const A = dev(), B = dev();
+  const srv = { rev: 1, data: '' };
+  const on = (d) => { globalThis.__store = d; };
+  const val = (d, k) => (d.ls[k] === undefined ? undefined : JSON.parse(d.ls[k]));
+  const sync = async (d) => { // wie server/sync.js (syncPrefs)
+    for (let i = 0; i < 4; i++) {
+      on(d);
+      const out = JSON.parse(JSON.stringify(await P.prefsOut()));
+      let res = { rev: srv.rev };
+      if (out.rev !== srv.rev) res.data = srv.data; else if (out.data) { srv.data = out.data; res = { rev: ++srv.rev }; }
+      if (!(await P.prefsIn(res)).again) return;
+    }
+    assert.fail('kommt nicht zur Ruhe');
+  };
+  const pause = () => new Promise((r) => setTimeout(r, 3));
+  A.ls.noteTags = '["Kaffee"]'; B.ls.noteTags = '["Milch"]'; B.ls.reportNote = '"nur auf B"';
+  on(A); P.startPrefs();
+  await sync(A);
+  await sync(B); // tritt bei: Server gewinnt, eigene Werte füllen Lücken
+  assert.deepEqual(val(B, 'noteTags'), ['Kaffee']);
+  await sync(A);
+  assert.equal(val(A, 'reportNote'), 'nur auf B');
+  await pause(); A.ls.noteTags = '["alt"]'; on(A); await P.prefsOut(); // A ändert zuerst (offline) ...
+  await pause(); B.ls.noteTags = '["neu"]'; A.dev.histAfter = '24';
+  await sync(B); await sync(A); await sync(B); // ... B danach
+  assert.deepEqual(val(A, 'noteTags'), ['neu']); assert.deepEqual(val(B, 'noteTags'), ['neu']);
+  assert.equal(B.dev.histAfter, '24', 'andere Änderung derselben Zeit geht nicht verloren');
+  srv.data = JSON.stringify({ ...JSON.parse(srv.data), spaeter: { v: 1, t: 5 } }); srv.rev++; // Wert einer neueren App
+  await pause(); A.ls.noteTags = '["x"]'; await sync(A);
+  assert.deepEqual(JSON.parse(srv.data).spaeter, { v: 1, t: 5 });
+  on(A); await P.prefsIn(null);
+  assert.equal(P.prefsOn(), false); assert.deepEqual(val(A, 'noteTags'), ['x'], 'Ausschalten behält die Werte');
+  assert.ok(!Object.keys(JSON.parse(srv.data)).includes('lock'));
+  delete globalThis.__store;
+});
+
+test('Import: Medikament und Essen mit gleichem Text und gleicher Zeit gelten nicht als doppelt', async () => {
+  const { foodKey } = await load(src('importcheck.js').replace(/^import .*$/gm, ''));
+  const f = { date: '2026-12-01', time: '08:00', text: 'Flohsamen' };
+  assert.notEqual(foodKey({ ...f, meal: 1 }), foodKey({ ...f, meal: 6 }));
+  assert.equal(foodKey({ ...f, meal: 6 }), foodKey({ ...f, text: 'flohsamen', meal: 6 }));
+  assert.match(src('constants.js'), /export const MED = 6;/, 'importcheck.js nennt die Zahl direkt');
+});

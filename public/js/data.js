@@ -12,9 +12,9 @@ import { aboutCard, versionWarning } from './opt-about.js';
 import { serverLinkCard, statusCard } from './opt-server.js';
 import { deleteCard } from './opt-delete.js';
 import { reportCard } from './opt-report.js';
-import { appCard, foodCard } from './opt-app.js';
+import { appCard, foodCard, medCard } from './opt-app.js';
 import { saveCard, remindCard, importCard, moveCard, backupWarning, backupIsDue } from './opt-backup.js';
-import { storageCard, deviceCard } from './opt-storage.js';
+import { storageCard, deviceCard, prefsCard } from './opt-storage.js';
 
 export function renderData() {
   const root = $('#vData');
@@ -39,7 +39,7 @@ export function renderData() {
       menuRow(t('PDF-Bericht'), t('Für Arzttermine, zum Drucken oder Senden'), 'report'),
       menuRow(t('Sicherung und Import'), t('Export, Import, Backups'), 'backup'),
       ...(solo ? [menuRow(t('Gerät wechseln'), t('Daten auf ein neues Handy übertragen'), 'move')] : []),
-      menuRow(t('App'), t('Darstellung, Sprache, Essen'), 'app'),
+      menuRow(t('App'), t('Essen, Medikamente, Darstellung, Sprache'), 'app'),
       menuRow(multi ? t('Konto und Sicherheit') : t('Sicherheit'), hasLogin ? t('Passwort, Sperre, Abmelden') : t('Sperre, Fingerabdruck'), 'account'),
       ...(!solo ? [menuRow(t('Verschlüsselung'), S.dataKey ? t('Ende-zu-Ende aktiv') : t('Ende-zu-Ende'), 'encryption')] : []),
       menuRow(solo ? t('Speicher') : t('Speicher und Server'), solo ? t('Speicher auf diesem Gerät') : t('Status, Speicher, Zeitraum'), 'storage'),
@@ -48,7 +48,7 @@ export function renderData() {
       menuRow(t('Über'), t('Version, Lizenz, Updates'), 'help'));
     // Löschen steht abgesetzt am Ende, damit man es nicht versehentlich antippt
     const dzHead = el('h3', { class: 'dzh' }, t('Gefahrenzone'));
-    const dz = el('div', { class: 'menu dz' }, menuRow(t('Daten löschen'), accountDeleteAvailable() ? t('Einträge, Essen oder Konto') : t('Einträge oder Essen'), 'delete'));
+    const dz = el('div', { class: 'menu dz' }, menuRow(t('Daten löschen'), accountDeleteAvailable() ? t('Einträge, Essen, Medikamente oder Konto') : t('Einträge, Essen oder Medikamente'), 'delete'));
     // Suche in den Optionen: findet Einstellungen nach Stichwort und springt auf die passende Seite
     const norm = (s) => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     const idx = () => [
@@ -62,6 +62,9 @@ export function renderData() {
       [t('Beim Öffnen mit „Erfassen“ starten'), 'start oeffnen erfassen startseite', 'app'],
       [t('Als App installieren'), 'installieren app pwa startbildschirm homescreen install', 'app'],
       [t('Essen aufzeichnen'), 'essen mahlzeit food ernaehrung', 'app'],
+      [t('Medikamente aufzeichnen'), 'medikament medikamente tabletten medizin arznei dosis einnahme medication medicine', 'app'],
+      [t('Einstellungen abgleichen'), 'einstellungen abgleichen sync geraete schlagwoerter notiz uebertragen settings', 'storage', () => !solo],
+      [t('Einführung noch einmal zeigen'), 'einfuehrung einstieg hilfe tutorial erste schritte onboarding', 'help'],
       [t('Passwort ändern'), 'passwort aendern password anmeldung abmelden logout sitzung geraete', 'account', () => hasLogin],
       [t('App-Sperre (PIN)'), 'sperre pin lock app sperren', 'account'],
       [t('Fingerabdruck / Gesicht'), 'fingerabdruck gesicht biometrie finger face', 'account'],
@@ -98,10 +101,10 @@ export function renderData() {
   const pages = {
     report: [t('PDF-Bericht'), () => [reportCard()]],
     backup: [t('Sicherung und Import'), () => [saveCard(), remindCard(), importCard()]],
-    app: [t('App'), () => [appCard(), foodCard()]],
+    app: [t('App'), () => [foodCard(), medCard(), appCard()]],
     move: [t('Gerät wechseln'), () => [moveCard()]],
     account: [multi ? t('Konto und Sicherheit') : t('Sicherheit'), () => [...(hasLogin ? [pwTempCard(), accountCard()] : []), appLockCard(), privacyCard()]],
-    storage: [solo ? t('Speicher') : t('Speicher und Server'), () => [S.staticBuild ? serverLinkCard() : null, solo ? null : statusCard(), storageCard(), solo ? null : deviceCard()]],
+    storage: [solo ? t('Speicher') : t('Speicher und Server'), () => [S.staticBuild ? serverLinkCard() : null, solo ? null : statusCard(), storageCard(), solo ? null : prefsCard(), solo ? null : deviceCard()]],
     encryption: [t('Verschlüsselung'), () => encryptionCards()],
     users: [t('Benutzerverwaltung'), () => usersCards()],
     admin: [t('Administration'), () => adminCards()],

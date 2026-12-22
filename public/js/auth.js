@@ -8,7 +8,7 @@ import { LANG, appName, setLang, t } from './i18n.js';
 import { LANGS } from './langs.js';
 import { resetNow } from './capture.js';
 import { S } from './state.js';
-import { sync } from './store.js';
+import { applyFlags, sync } from './store.js';
 import { refreshViews } from './ui.js';
 import { $, DEV, ICON, LS, adoptLegacy, clearLocalAccount, el, eyeField, storeFor } from './util.js';
 
@@ -39,7 +39,7 @@ function applyLogin(res) {
         if (res.user.main || adopting) await adoptLegacy(res.user.id); // Daten aus dem Einzelnutzer-Betrieb (gehören dem Hauptkonto) bzw. der eigenständigen Version gehören diesem Konto
         const mine = storeFor(res.user.id);
         mine.set('auth', { ...mine.get('auth', {}), loggedIn: true });
-        if (res.food !== undefined) mine.set('foodOn', !!res.food);
+        if (res.food !== undefined) { mine.set('foodOn', !!res.food); mine.set('medOn', !!res.med); }
         try { sessionStorage.setItem('gutkeeper.fresh', '1'); } catch { /* egal */ }
         location.reload();
       })();
@@ -49,7 +49,7 @@ function applyLogin(res) {
   S.user = res.user || S.user;
   S.me = { fullAccess: res.fullAccess !== false, multi: !!res.multi, pwTemp: !!res.pwTemp };
   S.auth = { loggedIn: true };
-  if (res.food !== undefined) { S.foodOn = !!res.food; LS.set('foodOn', S.foodOn); }
+  applyFlags(res);
   saveAuth(); unlock();
 }
 
@@ -79,9 +79,9 @@ export async function refreshMe() {
     if (!r.ok) return;
     const me = await r.json();
     if (me.multi && S.user && me.user.id !== S.user.id) { DEV.set('session', me.user); location.reload(); return; } // Cookie gehört zu einem anderen Konto
-    S.user = me.user; S.me = { fullAccess: me.fullAccess, multi: me.multi, pwTemp: !!me.pwTemp };
+    S.user = me.user; S.me = { fullAccess: me.fullAccess, multi: me.multi, pwTemp: !!me.pwTemp, prefs: !!me.prefs };
     if (me.multi) DEV.set('session', me.user);
-    if (S.foodOn !== !!me.food) { S.foodOn = !!me.food; LS.set('foodOn', S.foodOn); }
+    applyFlags(me);
     S.e2eeServer = !!me.e2ee;
     refreshViews();
   } catch { /* offline */ }

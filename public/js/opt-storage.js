@@ -3,7 +3,8 @@ import { t } from './i18n.js';
 import { S } from './state.js';
 import { activeEntries, cutoff, keepMonths, persist, purgeOld, scheduleSync } from './store.js';
 import { vault } from './vault.js';
-import { refreshViews } from './ui.js';
+import { refreshViews, toast } from './ui.js';
+import { prefsOn, startPrefs, stopPrefs } from './prefs.js';
 import { LS, el, fmtBytes, fmtD, nE, nF } from './util.js';
 import { renderData } from './data.js';
 import { api, card } from './opt-ui.js';
@@ -65,7 +66,8 @@ export const storageCard = () => {
     if (i.db != null) rows.push(t('Datenbank: {a} · {b}', { a: fmtBytes(i.db), b: nE(i.entries.active) + range }));
     else rows.push(nE(i.entries.active) + range);
     if (i.backups) rows.push(t('Backups: {a} in {n} {u}', { a: fmtBytes(i.backups.bytes), n: i.backups.count, u: i.backups.count === 1 ? t('Datei') : t('Dateien') }));
-    if (S.foodOn && i.foods) rows.push(t('Essen: {n}', { n: nF(i.foods.active) }));
+    if (S.medOn && i.foods) rows.push(t('Essen und Medikamente: {n}', { n: nE(i.foods.active) }));
+    else if (S.foodOn && i.foods) rows.push(t('Essen: {n}', { n: nF(i.foods.active) }));
     if (i.entries.active > active) rows.push(t('{n} nur auf dem Server (älter als der Speicher-Zeitraum dieses Geräts)', { n: nE(i.entries.active - active) }));
     server.replaceChildren(el('div', { class: 'stor-t' }, t('Auf dem Server')),
       ...(i.disk ? [bar((i.disk.total - i.disk.free) / i.disk.total)] : []),
@@ -79,3 +81,18 @@ export const storageCard = () => {
     .catch(() => { if (!S.serverInfo) server.replaceChildren(el('div', { class: 'stor-t' }, t('Auf dem Server')), el('p', { class: 'bk-2' }, t('Server nicht erreichbar.'))); });
   return card(t('Speicherverbrauch'), local, server);
 };
+
+// Einstellungen zwischen den Geräten eines Kontos abgleichen (prefs.js), standardmäßig aus
+export async function setPrefsSync(on) {
+  if (S.offline) { toast(t('Im Offline-Modus nicht möglich.')); return; }
+  let r;
+  try { r = await api('/api/settings', { method: 'POST', body: JSON.stringify({ prefs: on }) }); } catch { toast(t('Server nicht erreichbar')); return; }
+  if (typeof r.prefs !== 'boolean') { toast(t('Der Server kennt diese Einstellung noch nicht. Aktualisiere zuerst den Server.')); return; }
+  if (r.prefs) startPrefs(); else stopPrefs();
+  scheduleSync(0);
+}
+export const prefsCard = () => card(t('Einstellungen abgleichen'),
+  el('p', {}, t('Überträgt auch deine Schlagwörter, angehefteten Speisen und Medikamente, Ansichtseinstellungen, die Notiz für die Arztpraxis und die Angaben für den PDF-Bericht auf deine anderen Geräte.')),
+  el('div', { class: 'chips' }, [[true, t('An')], [false, t('Aus')]].map(([v, l]) => { const b = el('button', { type: 'button', class: 'chip' + (prefsOn() === v ? ' on' : '') }, l); b.addEventListener('click', () => { if (prefsOn() !== v) setPrefsSync(v).then(renderData); }); return b; })),
+  el('p', { class: 'bk-2 mt' }, (S.dataKey ? t('Auch diese Daten sind Ende-zu-Ende-verschlüsselt.') : t('Diese Daten liegen dann lesbar auf dem Server, auch Name und Geburtsdatum, falls gemerkt.')) + ' '
+    + t('PIN, Fingerabdruck, Backup-Passwort, Darstellung und Sprache bleiben auf dem jeweiligen Gerät. Ausschalten löscht die Kopie auf dem Server.')));

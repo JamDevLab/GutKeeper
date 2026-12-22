@@ -3,7 +3,7 @@ import { appName, t } from './i18n.js';
 import { AMOUNT, COLORS, CONS, PAIN, URGE, describeEntry, mealLabel } from './constants.js';
 import { S } from './state.js';
 import { fmtGap } from './stats.js';
-import { activeFoods, viewEntries } from './store.js';
+import { activeFoods, activeMeds, viewEntries } from './store.js';
 import { addDays, diffDays, fmtD, fmtD2, fmtN, parseD, short, todayStr, ymd } from './util.js';
 
 export const rgb = (h) => [1, 3, 5].map((i) => (parseInt(h.slice(i, i + 2), 16) / 255).toFixed(3)).join(' ');
@@ -83,7 +83,7 @@ export class Pdf {
 
 // mode: Auswertungen sind in allen Umfängen gleich, nur die Einträge unterscheiden sich:
 // 'full' = Tabelle mit allen Spalten und Notizen, 'normal' = kompakte Tabelle, 'short' = nur Auffälligkeiten
-// opts: name/birth (nur im PDF), note (Notiz von der Seite „PDF-Bericht“), food = Essen einbeziehen
+// opts: name/birth (nur im PDF), note (Notiz von der Seite „PDF-Bericht“), food/med = Essen bzw. Medikamente einbeziehen
 // Hervorgehoben (neutral, ohne Bewertung): Blut, Stuhlfarbe rot oder schwarz; auffällig außerdem Schleim und Schmerzen ab „mittel“
 const RED_BLACK = new Set([5, 6]);
 const wrapText = (t, n) => { const out = []; let cur = ''; for (const w of String(t).split(' ')) { if ((cur + ' ' + w).trim().length > n) { out.push(cur); cur = w; } else cur = (cur + ' ' + w).trim(); } if (cur) out.push(cur); return out; };
@@ -117,7 +117,10 @@ export async function buildReport(from, to, mode = 'full', opts = {}) {
   const pFrom = ymd(addDays(parseD(from), -days)), pTo = ymd(addDays(parseD(from), -1));
   const prev = viewEntries().filter((e) => e.date >= pFrom && e.date <= pTo && e.consistency > 0);
   const who = [opts.name, opts.birth ? t('geb. {d}', { d: opts.birth }) : ''].filter(Boolean).join(', ');
-  const foods = opts.food ? activeFoods().filter((f) => f.date >= from && f.date <= to).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)) : [];
+  const inTime = (l) => l.filter((f) => f.date >= from && f.date <= to).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  const foods = opts.food ? inTime(activeFoods()) : [], meds = opts.med ? inTime(activeMeds()) : [];
+  // Kurzbericht: je Medikament eine Zeile mit Anzahl und Zeitraum statt jeder einzelnen Einnahme
+  const medSum = () => { const m = new Map(); for (const f of meds) { const k = f.text.toLowerCase(), o = m.get(k) || { text: f.text, n: 0, a: f.date }; o.n++; o.b = f.date; m.set(k, o); } return [...m.values()].sort((a, b) => b.n - a.n); };
   const foodBefore = (e) => { const end = new Date(`${e.date}T${e.time}`).getTime(), start = end - 864e5; return foods.filter((f) => { const x = new Date(`${f.date}T${f.time}`).getTime(); return x <= end && x >= start; }); };
   const pdf = new Pdf();
   let y = 50;
@@ -129,7 +132,7 @@ export async function buildReport(from, to, mode = 'full', opts = {}) {
   pdf.text(40, y, t('Zeitraum: {a} – {b} ({n} Tage)   ·   erstellt am {c}', { a: fmtD(from), b: fmtD(effTo), n: days, c: fmtD(today) }), 10); y += 12;
   pdf.text(40, y, t('Eigene Aufzeichnung, keine Diagnose. Konsistenz nach Bristol-Stuhlformen-Skala (1–2 hart, 3–4 normal, 5–7 weich bis flüssig).'), 7.5, { color: PDF_GREY }); y += 16;
 
-  // Notizen und Fragen für die Arztpraxis (Seite „PDF-Bericht“): nur im PDF, nie exportiert oder synchronisiert
+  // Notizen und Fragen für die Arztpraxis (Seite „PDF-Bericht“): nur im PDF, nie im Export
   const docNote = noteLines(opts.note);
   if (docNote.length) {
     pdf.text(40, y, t('Notizen und Fragen'), 11, { bold: true }); y += 14;
@@ -237,6 +240,16 @@ export async function buildReport(from, to, mode = 'full', opts = {}) {
       if (opts.food) { const fb = foodBefore(e); if (fb.length) { pdf.text(128, y, cut(`${t('Essen 24 Std davor')}: ${fb.map((f) => f.text).join(', ')}`, 110), 7.5, { color: PDF_GREY }); y += 10.5; } }
     }
     if (!odd.length) pdf.text(42, y, t('Keine Auffälligkeiten im Zeitraum.'), 9, { color: PDF_GREY });
+    if (opts.med) {
+      y += odd.length ? 14 : 28;
+      if (y > 780) { pdf.page(); y = 50; }
+      pdf.text(40, y, t('Medikamente'), 11, { bold: true }); y += 14;
+      for (const o of medSum()) {
+        if (y > 805) { pdf.page(); y = 50; }
+        pdf.text(42, y, cut(o.text, 60), 8.5); pdf.text(330, y, `${o.n}×  (${o.a === o.b ? fmtD2(o.a) : `${fmtD2(o.a)} – ${fmtD2(o.b)}`})`, 8.5); y += 11.5;
+      }
+      if (!meds.length) pdf.text(42, y, t('Keine Medikamente im Zeitraum eingetragen.'), 9, { color: PDF_GREY });
+    }
     return { blob: await pdf.buildAsync(who, { password: opts.password }), count: all.length };
   }
 
@@ -277,23 +290,24 @@ export async function buildReport(from, to, mode = 'full', opts = {}) {
   }
   if (!all.length) pdf.text(42, y, t('Keine Einträge im Zeitraum.'), 9, { color: PDF_GREY });
 
-  // Essen (optional): eigene Tabelle Datum, Zeit, Mahlzeit, Essen
-  if (opts.food) {
+  // Medikamente und Essen (optional): eigene Tabellen
+  const table = (title, xs, cols, rows, none) => {
     y += 24;
     if (y > 740) { pdf.page(); y = 50; }
-    pdf.text(40, y, t('Essen'), 11, { bold: true }); y += 14;
-    const FX = [40, 92, 128, 218];
-    const fhead = () => { pdf.rect(40, y - 10, 515, 15, C.acc); [t('Datum'), t('Zeit'), t('Mahlzeit'), t('Essen')].forEach((h, i) => pdf.text(FX[i] + 2, y, h, 8.5, { bold: true, color: '1 1 1' })); y += 15; };
-    fhead();
+    pdf.text(40, y, title, 11, { bold: true }); y += 14;
+    const thead = () => { pdf.rect(40, y - 10, 515, 15, C.acc); cols.forEach((h, i) => pdf.text(xs[i] + 2, y, h, 8.5, { bold: true, color: '1 1 1' })); y += 15; };
+    thead();
     let pd = '', sh = false;
-    for (const f of foods) {
-      if (y + 12.5 > 800) { pdf.page(); y = 50; fhead(); }
+    for (const f of rows) {
+      if (y + 12.5 > 800) { pdf.page(); y = 50; thead(); }
       if (f.date !== pd) { sh = !sh; pd = f.date; }
       if (sh) pdf.rect(40, y - 9.5, 515, 12.5, '0.95 0.96 0.96');
-      [fmtD2(f.date), f.time, f.meal ? mealLabel(f.meal) : '', cut(f.text || '', 85)].forEach((c, i) => pdf.text(FX[i] + 2, y, c, 8.5));
+      [fmtD2(f.date), f.time, ...(cols.length > 3 ? [f.meal ? mealLabel(f.meal) : ''] : []), cut(f.text || '', cols.length > 3 ? 85 : 105)].forEach((c, i) => pdf.text(xs[i] + 2, y, c, 8.5));
       y += 12.5;
     }
-    if (!foods.length) pdf.text(42, y, t('Kein Essen im Zeitraum eingetragen.'), 9, { color: PDF_GREY });
-  }
+    if (!rows.length) pdf.text(42, y, none, 9, { color: PDF_GREY });
+  };
+  if (opts.med) table(t('Medikamente'), [40, 92, 128], [t('Datum'), t('Zeit'), t('Medikament')], meds, t('Keine Medikamente im Zeitraum eingetragen.'));
+  if (opts.food) table(t('Essen'), [40, 92, 128, 218], [t('Datum'), t('Zeit'), t('Mahlzeit'), t('Essen')], foods, t('Kein Essen im Zeitraum eingetragen.'));
   return { blob: await pdf.buildAsync(who, { password: opts.password }), count: all.length };
 }
