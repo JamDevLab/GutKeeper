@@ -24,7 +24,7 @@ function intakeCard(key, title, text, count) {
     ...(S[prop] ? [el('p', { class: 'bk-2 mt' }, count())] : []));
 }
 export const foodCard = () => intakeCard('food', t('Essen aufzeichnen'), t('Optional: Neben dem Stuhl auch grob eintragen, was du gegessen hast (z. B. „Pizza“). Im Verlauf siehst du dann zu jedem Eintrag, was du in den Stunden davor gegessen hast. Ausschalten blendet alles aus und löscht nichts.'), () => nF(activeFoods().length));
-export const medCard = () => intakeCard('med', t('Medikamente aufzeichnen'), t('Optional: Einnahmen mit Name und Dosis eintragen, z. B. „Ibuprofen 400 mg“. Sie erscheinen im Verlauf und auf Wunsch im PDF-Bericht. Die App erinnert nicht an die Einnahme und prüft keine Wechselwirkungen. Ausschalten blendet alles aus und löscht nichts.'), () => nM(activeMeds().length));
+export const medCard = () => intakeCard('med', t('Medikamente aufzeichnen'), t('Optional: Einnahmen mit Name und Dosis eintragen. Sie erscheinen im Verlauf und auf Wunsch im PDF-Bericht. Die App erinnert nicht an die Einnahme und prüft keine Wechselwirkungen. Ausschalten blendet alles aus und löscht nichts.'), () => nM(activeMeds().length));
 
 // Als App installieren (PWA): Knopf, wenn der Browser es anbietet (nur über HTTPS), sonst ein Hinweis
 function installRow(row) {

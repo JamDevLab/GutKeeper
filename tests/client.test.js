@@ -331,3 +331,11 @@ test('Export: Ein abgebrochenes Speichern zählt nicht als Backup', async () => 
   assert.ok(await exportMedCsv()); assert.deepEqual(globalThis.__log, ['lastBackup']);
   delete globalThis.__log; delete globalThis.__ok;
 });
+
+test('Statistik-Widget: nur Anzahl, Bristol-Summe und Zeitpunkt, nichts Weiteres', async () => {
+  const s = src('quickadd.js'), a = s.indexOf('export function widgetStats');
+  const { widgetStats } = await load(`const ymd = (d) => d.toISOString().slice(0, 10), addDays = (d, n) => new Date(d.getTime() + n * 864e5);\n` + s.slice(a, s.indexOf('\n}\n', a) + 3));
+  const e = (date, time, consistency) => ({ date, time, consistency, note: 'geheim', blood: 1 });
+  const r = widgetStats([e('2026-12-22', '08:15', 4), e('2026-12-22', '07:00', 6), e('2026-12-16', '10:00', 3), e('2026-12-15', '10:00', 3), e('2026-12-22', '09:00', 0), e('2026-12-24', '09:00', 5)], new Date('2026-12-22T12:00:00Z'));
+  assert.deepEqual(r, { days: { '2026-12-22': [2, 10], '2026-12-16': [1, 3] }, last: '2026-12-22 08:15' });
+});

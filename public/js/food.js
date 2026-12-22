@@ -11,7 +11,7 @@ import { hasToken, toggleToken } from './notetags.js';
 
 const TXT = {
   food: { key: 'foodPins', name: t('Essen'), hint: t('Was hast du gegessen? z. B. Pizza'), empty: t('Bitte beschreibe kurz, was du gegessen hast'), max: (n) => t('Höchstens {n} angeheftete Speisen', { n }), edit: t('Essen bearbeiten') },
-  med: { key: 'medPins', name: t('Medikament'), hint: t('Name und Dosis, z. B. Ibuprofen 400 mg'), empty: t('Bitte gib das Medikament ein'), max: (n) => t('Höchstens {n} angeheftete Medikamente', { n }), edit: t('Medikament bearbeiten') },
+  med: { key: 'medPins', name: t('Medikament'), hint: t('Name und Dosis'), empty: t('Bitte gib das Medikament ein'), max: (n) => t('Höchstens {n} angeheftete Medikamente', { n }), edit: t('Medikament bearbeiten') },
 };
 
 // Mahlzeit wählen (erneutes Tippen hebt die Auswahl wieder auf)

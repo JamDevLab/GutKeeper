@@ -131,11 +131,11 @@
             </intent-filter>
         </activity-alias>
 
-        <!-- Widget: Knöpfe zum direkten Eintragen (QuickAddWidget.java) -->
+        <!-- Widgets: Knöpfe zum direkten Eintragen und Statistik -->
         <receiver
             android:name=".QuickAddWidget"
             android:exported="false"
-            android:label="@string/app_name">
+            android:label="@string/quick_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -143,6 +143,29 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_quickadd" />
         </receiver>
+
+        <receiver
+            android:name=".StatsWidget"
+            android:exported="false"
+            android:label="@string/stats_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_stats" />
+        </receiver>
+
+        <!-- Einstellungen eines Widgets; exported, weil manche Startbildschirm-Apps sie direkt öffnen -->
+        <activity
+            android:name=".WidgetConfigActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@style/WidgetConfig">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
 
         <provider
             android:name="androidx.core.content.FileProvider"

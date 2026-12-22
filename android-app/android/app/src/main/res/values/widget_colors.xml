@@ -4,4 +4,5 @@
     <color name="widget_button">#E9F0ED</color>
     <color name="widget_text">#1C2624</color>
     <color name="widget_accent">#2F6F5E</color>
+    <color name="widget_mute">#5B6B66</color>
 </resources>

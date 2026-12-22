@@ -29,6 +29,7 @@ Two levels, both without extra sign-in when you add an entry:
 - Limits: the password and PIN lock the interface and protect the server, but they do not replace a screen lock or device encryption. Without end-to-end encryption the database on the server is unencrypted (use an encrypted disk if needed, or turn it on).
 - Multiple accounts: accounts are strictly separated in the app. Without end-to-end encryption turned on, an admin with full access (`ADMIN_FULL_ACCESS=1`) can still read all data through backups and the full export. `ADMIN_FULL_ACCESS=0` removes backups and full export, but an admin can still reset an account's password and sign in to see its data (the person notices: the old password stops working and they must choose a new one). Real separation only comes from end-to-end encryption or one container per person.
 - Privacy: there are no external requests, no third-party fonts or scripts and no telemetry. The only exception: when you tap "Check for updates" under *Settings → About*, the app asks `api.github.com` for the latest version number (no data from the app is sent).
+- Statistics widget (Android): only if you add it, the app stores the number of bowel movements and the sum of the Bristol types for the past 7 days plus the time of the last one, unencrypted in its private storage on the device. Other apps cannot read it, but anyone who sees the home screen can. Notes, blood, pain, food and medication are never included. The numbers are deleted when you remove the last statistics widget.
 
 ## Data, sync and backups
 

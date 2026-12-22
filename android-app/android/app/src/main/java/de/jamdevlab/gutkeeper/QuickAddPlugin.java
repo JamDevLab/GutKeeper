@@ -15,7 +15,7 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import java.util.ArrayList;
 import java.util.List;
 
-// Icon-Menü (langer Druck auf das App-Icon) und Widget. Die Einträge setzt die App selbst (statt fest in shortcuts.xml),
+// Icon-Menü (langer Druck auf das App-Icon) und Widgets. Die Einträge setzt die App selbst (statt fest in shortcuts.xml),
 // weil sie von Sprache und eingeschalteten Bereichen abhängen. Gegenstück: public/js/quickadd.js
 @CapacitorPlugin(name = "QuickAdd")
 public class QuickAddPlugin extends Plugin {
@@ -27,6 +27,15 @@ public class QuickAddPlugin extends Plugin {
         QuickAdd.save(c, items.toString());
         QuickAddWidget.updateAll(c);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N_MR1) shortcuts(c);
+        call.resolve();
+    }
+
+    // Zahlen für das Statistik-Widget. Ohne ein solches Widget wird nichts gespeichert.
+    @PluginMethod
+    public void stats(PluginCall call) {
+        Context c = getContext();
+        if (StatsWidget.ids(c).length == 0) StatsData.clear(c);
+        else { StatsData.save(c, call.getData().toString()); StatsWidget.updateAll(c); }
         call.resolve();
     }
 

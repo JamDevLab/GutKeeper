@@ -11,10 +11,12 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 // Gemeinsames für Icon-Menü (QuickAddPlugin) und Widget (QuickAddWidget): welche Eingaben es gibt und wie man sie öffnet.
-// Gespeichert werden nur Art und Beschriftung der Knöpfe, nie Einträge.
+// Hier gespeichert werden nur Art und Beschriftung der Knöpfe, nie Einträge.
 final class QuickAdd {
     static final String EXTRA = "de.jamdevlab.gutkeeper.ADD";
     static final List<String> MODES = Arrays.asList("stool", "food", "med");
+
+    static final String STATS = "stats"; // Statistik-Widget: öffnet den Tab Statistik
 
     static final class Item {
         final String mode, label;
@@ -61,6 +63,6 @@ final class QuickAdd {
         if (i == null || (i.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return null;
         String mode = i.getStringExtra(EXTRA);
         i.removeExtra(EXTRA);
-        return mode != null && MODES.contains(mode) ? mode : null;
+        return mode != null && (MODES.contains(mode) || STATS.equals(mode)) ? mode : null;
     }
 }

@@ -23,6 +23,7 @@ export const cutoff = () => { if (noServer()) return null; const m = keepMonths(
 export const persist = () => {
   const ok = LS.set('entries', S.entries) && LS.set('seq', S.seq);
   if (!ok) warnFull();
+  document.dispatchEvent(new Event('gutkeeper:data')); // quickadd.js: Statistik-Widget
 };
 export const activeEntries = () => Object.values(S.entries).filter((e) => !e.deleted);
 // Lokale Einträge plus (bei Bedarf geladene) ältere Einträge vom Server – für Verlauf, Statistik, Kalender und Bericht

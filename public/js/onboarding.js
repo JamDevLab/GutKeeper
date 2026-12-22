@@ -212,8 +212,8 @@ const STEPS = [
     render(box, ctx) {
       if (inApk()) {
         box.append(para(t('Auf dem Startbildschirm geht es ohne Umweg zum Eintrag:')),
-          el('ul', { class: 'onb-list' }, el('li', {}, t('Widget: lange auf eine freie Stelle drücken, „Widgets“ wählen und GutKeeper suchen.')), el('li', {}, t('Icon-Menü: lange auf das App-Icon drücken.'))),
-          para(t('Widget und Menü zeigen nur Knöpfe, keine Einträge.'), 'bk-2'));
+          el('ul', { class: 'onb-list' }, el('li', {}, t('Widgets: lange auf eine freie Stelle drücken, „Widgets“ wählen und GutKeeper suchen. Es gibt Knöpfe für neue Einträge und eine Statistik.')), el('li', {}, t('Icon-Menü: lange auf das App-Icon drücken.'))),
+          para(t('Das Statistik-Widget zeigt Zahlen offen auf dem Startbildschirm, auch bei eingeschalteter App-Sperre. Knöpfe und Menü zeigen keine Einträge.'), 'bk-2'));
       } else if (isInstalled()) box.append(para(t('Auf Android: Drücke lange auf das App-Icon, um direkt einen Eintrag zu beginnen.')));
       else if (canPrompt()) box.append(para(t('Als App installiert startet GutKeeper vom Startbildschirm und ohne Browserleiste.')), el('div', { class: 'drow' }, dbtn(t('Installieren'), async () => { await promptInstall(); ctx.rerender(); }, 'primary')));
       else box.append(para(t('Safari: Teilen-Symbol, dann „Zum Home-Bildschirm“.')));

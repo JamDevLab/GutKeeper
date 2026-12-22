@@ -1095,7 +1095,7 @@ test('Medikamente: aus, bis das Konto sie einschaltet; reisen als Mahlzeit 6 im 
   assert.equal((await c.get('/api/me')).json.med, false);
   const on = (await c.post('/api/settings', { med: true })).json;
   assert.equal(on.med, true); assert.equal(on.food, false, 'Essen bleibt davon unberührt');
-  const r = (await c.post('/api/sync', { since: 0, foodSince: 0, foodChanges: [{ ...food('med-0001', 'Ibuprofen 400 mg'), meal: 6 }, { ...food('med-0002', 'x'), meal: 7 }] })).json;
+  const r = (await c.post('/api/sync', { since: 0, foodSince: 0, foodChanges: [{ ...food('med-0001', 'Testmittel 5 mg'), meal: 6 }, { ...food('med-0002', 'x'), meal: 7 }] })).json;
   assert.equal(r.med, true);
   assert.deepEqual(r.foodChanges.map((f) => [f.id, f.meal]).sort(), [['med-0001', 6], ['med-0002', 0]]);
 });

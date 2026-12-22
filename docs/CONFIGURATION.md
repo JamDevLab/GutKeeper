@@ -124,7 +124,7 @@ Logging food is off by default (default for all accounts: `FOOD_DEFAULT=1`). Tur
 
 Off by default. Turn it on under **Settings → App → Track medication**; like food, it applies to the whole account and turning it off deletes nothing.
 
-- Logging: name and dose in one text field (e.g. "ibuprofen 400 mg"), date and time as usual. Press and hold a suggestion to pin it.
+- Logging: name and dose in one text field, date and time as usual. Press and hold a suggestion to pin it.
 - History: the view has an extra choice *Medication*. The detail view of a stool entry lists the medication taken before it.
 - PDF report: tick "Include medication" when creating it. The short report shows one line per medication with count and period, the other two list every intake.
 - Data: medication is stored in the food table, so sync, end-to-end encryption and backups work the same way. There is a separate CSV file (date, time, medication). *Delete medication* removes only the medication.

@@ -24,4 +24,10 @@
         <item name="windowSplashScreenBackground">@color/ic_launcher_background</item>
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
     </style>
+
+    <!-- Einstellungen eines Widgets (WidgetConfigActivity) -->
+    <style name="WidgetConfig" parent="Theme.AppCompat.DayNight.Dialog">
+        <item name="colorAccent">@color/widget_accent</item>
+        <item name="android:windowMinWidthMinor">88%</item>
+    </style>
 </resources>

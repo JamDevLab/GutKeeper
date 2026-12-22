@@ -1,5 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="quick_stool">Stool</string>
+    <string name="quick_name">New entry</string>
     <string name="quick_desc">Buttons that open a new entry. Shows no entries.</string>
+    <string name="quick_config">Which buttons should the widget show? Food and medication appear here once they are turned on in the app.</string>
+    <string name="stats_name">Statistics</string>
+    <string name="stats_desc">Today, average, last bowel movement and the past 7 days. Visible to anyone who sees your home screen.</string>
+    <string name="stats_config">What should the widget show? Anyone who sees your home screen can see these numbers, even if the app lock is on. For the widget they are stored on this device without the app\'s encryption.</string>
+    <string name="stats_empty">Open the app once to load the numbers.</string>
+    <string name="stats_today">today</string>
+    <string name="stats_average">per day</string>
+    <string name="stats_consistency">avg. type</string>
+    <string name="stats_last">last</string>
+    <string name="stats_last_today">last today</string>
+    <string name="stats_last_yesterday">last yesterday</string>
+    <string name="stats_opt_today">Today</string>
+    <string name="stats_opt_average">Average per day (7 days)</string>
+    <string name="stats_opt_last">Last bowel movement</string>
+    <string name="stats_opt_consistency">Average consistency (7 days)</string>
+    <string name="stats_chart">Past 7 days as bars</string>
+    <string name="config_save">Save</string>
 </resources>

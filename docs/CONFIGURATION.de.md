@@ -124,7 +124,7 @@ Standardmäßig ist das Aufzeichnen von Essen aus (Voreinstellung für alle Kont
 
 Standardmäßig aus. Unter **Optionen → App → Medikamente aufzeichnen** schaltest du sie ein; wie beim Essen gilt das für das ganze Konto, und Ausschalten löscht nichts.
 
-- **Erfassen:** Name und Dosis in einem Textfeld (z. B. „Ibuprofen 400 mg“), Datum und Uhrzeit wie gewohnt. Ein langer Druck auf einen Vorschlag heftet ihn an.
+- **Erfassen:** Name und Dosis in einem Textfeld, Datum und Uhrzeit wie gewohnt. Ein langer Druck auf einen Vorschlag heftet ihn an.
 - **Verlauf:** Die Anzeige hat zusätzlich die Auswahl *Medikamente*. Die Detailansicht eines Stuhl-Eintrags nennt die Medikamente davor.
 - **PDF-Bericht:** Beim Erstellen „Medikamente einbeziehen“ ankreuzen. Der Kurzbericht zeigt je Medikament eine Zeile mit Anzahl und Zeitraum, die beiden anderen jede Einnahme.
 - **Daten:** Medikamente liegen in der Tabelle für das Essen, deshalb funktionieren Abgleich, Ende-zu-Ende-Verschlüsselung und Backups genauso. Es gibt eine eigene CSV-Datei (Datum, Uhrzeit, Medikament). *Medikamente löschen* entfernt nur die Medikamente.

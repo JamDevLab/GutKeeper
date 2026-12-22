@@ -1,5 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="quick_stool">Stuhl</string>
+    <string name="quick_name">Neuer Eintrag</string>
     <string name="quick_desc">Knöpfe, die einen neuen Eintrag öffnen. Zeigt keine Einträge an.</string>
+    <string name="quick_config">Welche Knöpfe soll das Widget zeigen? Essen und Medikamente stehen hier, sobald sie in der App eingeschaltet sind.</string>
+    <string name="stats_name">Statistik</string>
+    <string name="stats_desc">Heute, Durchschnitt, letzter Stuhlgang und die letzten 7 Tage. Sichtbar für alle, die deinen Startbildschirm sehen.</string>
+    <string name="stats_config">Was soll das Widget zeigen? Diese Zahlen sieht jeder, der deinen Startbildschirm sieht, auch bei eingeschalteter App-Sperre. Für das Widget liegen sie ohne die Verschlüsselung der App auf diesem Gerät.</string>
+    <string name="stats_empty">Öffne einmal die App, um die Zahlen zu laden.</string>
+    <string name="stats_today">heute</string>
+    <string name="stats_average">pro Tag</string>
+    <string name="stats_consistency">Ø Typ</string>
+    <string name="stats_last">zuletzt</string>
+    <string name="stats_last_today">zuletzt heute</string>
+    <string name="stats_last_yesterday">zuletzt gestern</string>
+    <string name="stats_opt_today">Heute</string>
+    <string name="stats_opt_average">Durchschnitt pro Tag (7 Tage)</string>
+    <string name="stats_opt_last">Letzter Stuhlgang</string>
+    <string name="stats_opt_consistency">Durchschnittliche Konsistenz (7 Tage)</string>
+    <string name="stats_chart">Letzte 7 Tage als Balken</string>
+    <string name="config_save">Speichern</string>
 </resources>
