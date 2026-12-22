@@ -136,6 +136,7 @@ Details: [Security and privacy](docs/DATA.md#security-and-privacy) and [Encrypti
 
 - [docs/INSTALLATION.md](docs/INSTALLATION.md): the three ways to install, with instructions for Android and iPhone
 - [docs/CONFIGURATION.md](docs/CONFIGURATION.md): Docker in detail, serverless build, HTTPS, environment variables, food, multiple accounts, app icon
+- [docs/HOME-ASSISTANT.md](docs/HOME-ASSISTANT.md): show statistics on a Home Assistant dashboard (optional)
 - [docs/DATA.md](docs/DATA.md): encryption, security and privacy, sync, backups, CSV format
 - [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md): project structure, tests, translations, helper scripts
 - [CHANGELOG.md](CHANGELOG.md): changes per version

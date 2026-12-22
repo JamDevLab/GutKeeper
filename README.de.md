@@ -136,6 +136,7 @@ Details: [Sicherheit und Datenschutz](docs/DATA.de.md#sicherheit-und-datenschutz
 
 - [docs/INSTALLATION.de.md](docs/INSTALLATION.de.md): die drei Installationswege, mit Anleitungen für Android und iPhone
 - [docs/CONFIGURATION.de.md](docs/CONFIGURATION.de.md): Docker im Detail, serverlose Version, HTTPS, Umgebungsvariablen, Essen, mehrere Konten, App-Icon
+- [docs/HOME-ASSISTANT.de.md](docs/HOME-ASSISTANT.de.md): Statistik in einem Home-Assistant-Dashboard anzeigen (optional)
 - [docs/DATA.de.md](docs/DATA.de.md): Verschlüsselung, Sicherheit und Datenschutz, Sync, Backups, CSV-Format
 - [docs/DEVELOPMENT.de.md](docs/DEVELOPMENT.de.md): Projektstruktur, Tests, Übersetzungen, Hilfsskripte
 - [CHANGELOG.de.md](CHANGELOG.de.md): Änderungen je Version
