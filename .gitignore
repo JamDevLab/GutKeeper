@@ -34,3 +34,6 @@ docs/screenshots/*.png
 
 # Lokale Hilfsdateien (Entwürfe, Vorschläge)
 /.t/
+
+# Python (Home-Assistant-Integration)
+__pycache__/

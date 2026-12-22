@@ -1,0 +1,12 @@
+{
+  "domain": "gutkeeper",
+  "name": "GutKeeper",
+  "codeowners": ["@JamDevLab"],
+  "config_flow": true,
+  "dependencies": ["frontend", "http"],
+  "documentation": "https://github.com/JamDevLab/GutKeeper/blob/main/docs/HOME-ASSISTANT.md",
+  "integration_type": "service",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/JamDevLab/GutKeeper/issues",
+  "version": "0.1.0"
+}

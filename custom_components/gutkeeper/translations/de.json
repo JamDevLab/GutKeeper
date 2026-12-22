@@ -1,0 +1,65 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "GutKeeper",
+        "description": "Zeigt Bilder mit deiner Statistik. Wer Home Assistant öffnen kann, kann sie sehen. Den Schlüssel erstellst du in GutKeeper unter Optionen → Sicherheit → Statistik in Home Assistant.",
+        "data": {
+          "url": "Adresse",
+          "api_key": "Zugangsschlüssel",
+          "verify_ssl": "SSL-Zertifikat prüfen"
+        },
+        "data_description": {
+          "url": "Adresse deines GutKeeper-Servers, z. B. http://192.168.1.10:3000",
+          "api_key": "Beginnt mit gki_",
+          "verify_ssl": "Nur bei einem selbst signierten Zertifikat ausschalten"
+        }
+      },
+      "reconfigure": {
+        "title": "GutKeeper ändern",
+        "data": {
+          "url": "Adresse",
+          "api_key": "Zugangsschlüssel",
+          "verify_ssl": "SSL-Zertifikat prüfen"
+        },
+        "data_description": {
+          "url": "Adresse deines GutKeeper-Servers, z. B. http://192.168.1.10:3000",
+          "api_key": "Beginnt mit gki_",
+          "verify_ssl": "Nur bei einem selbst signierten Zertifikat ausschalten"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Neuer Schlüssel nötig",
+        "description": "Der Zugangsschlüssel gilt nicht mehr, zum Beispiel nach einer Passwortänderung. Erstelle in GutKeeper einen neuen.",
+        "data": {
+          "api_key": "Zugangsschlüssel"
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "Das ist keine gültige Adresse. Sie beginnt mit http:// oder https://.",
+      "invalid_auth": "Der Schlüssel wurde abgelehnt.",
+      "images_disabled": "Der Server liefert keine Statistik-Bilder. Setze dort STATS_IMAGES=1 oder aktualisiere ihn.",
+      "cannot_connect": "Keine Verbindung zu GutKeeper. Prüfe Adresse, Port und Zertifikat."
+    },
+    "abort": {
+      "already_configured": "Dieses Konto ist schon eingerichtet.",
+      "reauth_successful": "Gespeichert.",
+      "reconfigure_successful": "Gespeichert.",
+      "wrong_account": "Der Schlüssel gehört zu einem anderen GutKeeper-Konto."
+    }
+  },
+  "entity": {
+    "image": {
+      "today": {
+        "name": "Heute"
+      },
+      "week": {
+        "name": "7 Tage"
+      },
+      "month": {
+        "name": "30 Tage"
+      }
+    }
+  }
+}

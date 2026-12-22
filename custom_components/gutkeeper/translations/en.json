@@ -1,0 +1,65 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "GutKeeper",
+        "description": "Shows images of your statistics. Anyone who can open Home Assistant can see them. Create the key in GutKeeper under Settings → Security → Statistics in Home Assistant.",
+        "data": {
+          "url": "Address",
+          "api_key": "Access key",
+          "verify_ssl": "Verify SSL certificate"
+        },
+        "data_description": {
+          "url": "Address of your GutKeeper server, e.g. http://192.168.1.10:3000",
+          "api_key": "Starts with gki_",
+          "verify_ssl": "Turn off only for a self-signed certificate"
+        }
+      },
+      "reconfigure": {
+        "title": "Change GutKeeper",
+        "data": {
+          "url": "Address",
+          "api_key": "Access key",
+          "verify_ssl": "Verify SSL certificate"
+        },
+        "data_description": {
+          "url": "Address of your GutKeeper server, e.g. http://192.168.1.10:3000",
+          "api_key": "Starts with gki_",
+          "verify_ssl": "Turn off only for a self-signed certificate"
+        }
+      },
+      "reauth_confirm": {
+        "title": "New key needed",
+        "description": "The access key is no longer valid, for example after a password change. Create a new one in GutKeeper.",
+        "data": {
+          "api_key": "Access key"
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "This is not a valid address. It starts with http:// or https://.",
+      "invalid_auth": "The key was rejected.",
+      "images_disabled": "The server does not provide statistic images. Set STATS_IMAGES=1 there or update it.",
+      "cannot_connect": "Can't connect to GutKeeper. Check the address, port and certificate."
+    },
+    "abort": {
+      "already_configured": "This account is already set up.",
+      "reauth_successful": "Saved.",
+      "reconfigure_successful": "Saved.",
+      "wrong_account": "The key belongs to a different GutKeeper account."
+    }
+  },
+  "entity": {
+    "image": {
+      "today": {
+        "name": "Today"
+      },
+      "week": {
+        "name": "7 days"
+      },
+      "month": {
+        "name": "30 days"
+      }
+    }
+  }
+}
