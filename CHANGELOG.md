@@ -2,6 +2,15 @@
 
 **English** · [Deutsch](CHANGELOG.de.md)
 
+## 1.2.1
+
+Security and bug fixes. Updating is recommended if you use GutKeeper over http or with end-to-end encryption.
+
+- **Protection against other web apps on the same host:** over plain http, a page on another port of the same host could send write requests with your sign-in, including "delete all data". The server now also checks the `Origin` header. If your reverse proxy serves GutKeeper over http and saving fails after the update, make it pass on the Host header including the port (nginx: `proxy_set_header Host $http_host;`).
+- **Turning end-to-end encryption on or off:** if another device was syncing at that moment, an entry could end up unencrypted in the encrypted account, or a change could be lost. The server now detects both. If something changed in the meantime, the app asks you to try again.
+- **Restoring a backup:** the encryption mode is checked again right before the data is replaced.
+- **Failed sign-ins:** the list of failed attempts has a size limit, so changing user names cannot fill up the memory.
+
 ## 1.2.0
 
 - **History header:** period and view (stool / both / food) are now pills in one row; each opens a picker from the bottom. The magnifier opens the food search in a second row and shows an up arrow while it is open. The time window for bowel movements after a food (12, 24 or 48 h) is chosen in its own picker instead of the system menu.

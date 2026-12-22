@@ -2,6 +2,15 @@
 
 [English](CHANGELOG.md) · **Deutsch**
 
+## 1.2.1
+
+Sicherheits- und Fehlerkorrekturen. Das Update ist empfohlen, wenn du GutKeeper über http oder mit Ende-zu-Ende-Verschlüsselung nutzt.
+
+- **Schutz vor anderen Web-Apps auf demselben Host:** Über http konnte eine Seite auf einem anderen Port desselben Hosts mit deiner Anmeldung schreibende Anfragen senden, auch „Alle Daten löschen“. Der Server prüft jetzt zusätzlich den `Origin`-Header. Läuft GutKeeper hinter einem Reverse Proxy über http und das Speichern klappt nach dem Update nicht, muss der Proxy den Host-Header samt Port weiterreichen (nginx: `proxy_set_header Host $http_host;`).
+- **Ende-zu-Ende-Verschlüsselung ein- oder ausschalten:** Glich ein anderes Gerät in diesem Moment ab, konnte ein Eintrag unverschlüsselt im verschlüsselten Konto landen oder eine Änderung verloren gehen. Der Server erkennt jetzt beides. Hat sich zwischendurch etwas geändert, bittet die App um einen neuen Versuch.
+- **Backup wiederherstellen:** Der Verschlüsselungsmodus wird direkt vor dem Ersetzen der Daten noch einmal geprüft.
+- **Fehlgeschlagene Anmeldungen:** Die Liste der Fehlversuche ist in der Größe begrenzt, damit wechselnde Benutzernamen den Speicher nicht füllen.
+
 ## 1.2.0
 
 - **Kopf des Verlaufs:** Zeitraum und Anzeige (Stuhl / Beides / Essen) sind jetzt Pillen in einer Zeile; jede öffnet eine Auswahl von unten. Die Lupe öffnet die Essenssuche in einer zweiten Zeile und zeigt bei offener Suche einen Pfeil nach oben. Das Zeitfenster für Stuhlgänge nach dem Essen (12, 24 oder 48 h) wählst du in einer eigenen Auswahl statt im Systemmenü.
