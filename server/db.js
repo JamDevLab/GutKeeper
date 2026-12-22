@@ -63,6 +63,7 @@ function createTables() {
       e2ee       INTEGER NOT NULL DEFAULT 0, -- 1 = Einträge liegen nur verschlüsselt auf dem Server
       e2ee_key   TEXT NOT NULL DEFAULT '',   -- mit dem Wiederherstellungscode verpackter Datenschlüssel (für den Server nicht lesbar)
       pw_temp    INTEGER NOT NULL DEFAULT 0, -- 1 = Passwort vom Admin vergeben bzw. zurückgesetzt (der Admin kennt es); die App fordert zum Ändern auf
+      img_key    TEXT NOT NULL DEFAULT '',   -- SHA-256 des Schlüssels für die Statistik-Bilder; leer = kein Zugang
       created_at INTEGER NOT NULL
     );
     CREATE TABLE IF NOT EXISTS entries (
@@ -117,7 +118,7 @@ function ensureOwner() {
 // Ältere Datenbanken haben diese Spalten noch nicht (CREATE TABLE IF NOT EXISTS ergänzt sie nicht): einmalig nachrüsten
 function addMissingColumns() {
   const have = new Set(db.prepare('PRAGMA table_info(users)').all().map((c) => c.name));
-  for (const [name, type] of [['pw_temp', 'INTEGER NOT NULL DEFAULT 0'], ['med', 'INTEGER'], ['prefs', 'TEXT'], ['prefs_rev', 'INTEGER NOT NULL DEFAULT 0']]) {
+  for (const [name, type] of [['pw_temp', 'INTEGER NOT NULL DEFAULT 0'], ['med', 'INTEGER'], ['prefs', 'TEXT'], ['prefs_rev', 'INTEGER NOT NULL DEFAULT 0'], ['img_key', "TEXT NOT NULL DEFAULT ''"]]) {
     if (!have.has(name)) db.exec(`ALTER TABLE users ADD COLUMN ${name} ${type}`);
   }
 }
@@ -139,17 +140,19 @@ const uq = {
   named: prep("SELECT 1 FROM users WHERE pass != '' AND name != '_owner' LIMIT 1"), // gibt es ein eingerichtetes Konto mit eigenem Namen?
   pending: prep("SELECT id FROM users WHERE pass = '' OR name = '_owner' ORDER BY id LIMIT 1"), // Platzhalter, der noch eingerichtet werden muss
   claim: prep("UPDATE users SET name = ?, pass = ?, role = 'admin', disabled = 0, pw_temp = 0, token_ver = token_ver + 1 WHERE id = ?"),
-  resetOwner: prep("UPDATE users SET name = '_owner', pass = '', role = 'admin', disabled = 0, pw_temp = 0, food = NULL, med = NULL, prefs = NULL, epoch = ?, token_ver = token_ver + 1, e2ee = 0, e2ee_key = '' WHERE id = ?"),
+  resetOwner: prep("UPDATE users SET name = '_owner', pass = '', role = 'admin', disabled = 0, pw_temp = 0, food = NULL, med = NULL, prefs = NULL, epoch = ?, token_ver = token_ver + 1, e2ee = 0, e2ee_key = '', img_key = '' WHERE id = ?"),
   insertPlaceholder: prep("INSERT INTO users (name, pass, role, disabled, food, epoch, token_ver, created_at) VALUES ('_owner', '', 'admin', 0, NULL, ?, 1, ?)"),
   setRole: prep('UPDATE users SET role = ? WHERE id = ?'),
   setDisabled: prep('UPDATE users SET disabled = ?, token_ver = token_ver + 1 WHERE id = ?'),
-  setPass: prep('UPDATE users SET pass = ?, pw_temp = ?, token_ver = token_ver + 1 WHERE id = ?'),
+  setPass: prep("UPDATE users SET pass = ?, pw_temp = ?, token_ver = token_ver + 1, img_key = '' WHERE id = ?"),
   setFood: prep('UPDATE users SET food = ? WHERE id = ?'),
   setMed: prep('UPDATE users SET med = ? WHERE id = ?'),
   setPrefs: prep('UPDATE users SET prefs = ?, prefs_rev = prefs_rev + 1 WHERE id = ?'),
   emptyPrefs: prep("UPDATE users SET prefs = '', prefs_rev = prefs_rev + 1 WHERE id = ? AND prefs IS NOT NULL"),
   bumpTokenVer: prep('UPDATE users SET token_ver = token_ver + 1 WHERE id = ?'),
-  setE2ee: prep('UPDATE users SET e2ee = ?, e2ee_key = ? WHERE id = ?'),
+  setE2ee: prep("UPDATE users SET e2ee = ?, e2ee_key = ?, img_key = '' WHERE id = ?"),
+  byImgKey: prep("SELECT * FROM users WHERE img_key = ? AND img_key != ''"),
+  setImgKey: prep('UPDATE users SET img_key = ? WHERE id = ?'),
   setEpoch: prep('UPDATE users SET epoch = ? WHERE id = ?'),
   admins: prep("SELECT COUNT(*) AS c FROM users WHERE role = 'admin' AND disabled = 0"),
   del: prep('DELETE FROM users WHERE id = ?'),
@@ -179,6 +182,8 @@ const U = {
   setPrefs: (id, v) => uq.setPrefs.run(v, id), // null = ausschalten und löschen
   emptyPrefs: (id) => uq.emptyPrefs.run(id),
   setE2ee: (id, on, key) => uq.setE2ee.run(on ? 1 : 0, on ? String(key) : '', id),
+  byImgKey: (h) => uq.byImgKey.get(h),
+  setImgKey: (id, h) => uq.setImgKey.run(h, id),
   rotateEpoch: (id) => { const e = newEpoch(); uq.setEpoch.run(e, id); return e; },
   activeAdmins: () => uq.admins.get().c,
 };

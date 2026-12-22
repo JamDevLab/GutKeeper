@@ -35,6 +35,8 @@ services:
       FOOD_DEFAULT: ${FOOD_DEFAULT:-0}
       # 1 = guided first-run dialog after the first sign-in, 0 = off. Default: 1
       ONBOARDING: ${ONBOARDING:-1}
+      # 1 = allow statistic images for Home Assistant. Default: 0
+      STATS_IMAGES: ${STATS_IMAGES:-0}
       # 1 = admin may use backups and the full export, 0 = manage accounts only. Default: 1
       ADMIN_FULL_ACCESS: ${ADMIN_FULL_ACCESS:-1}
       # Fixed key for the sign-in cookies. Default: empty = data/session.key

@@ -989,7 +989,7 @@ test('Vorläufiges Passwort: Einzelnutzer-Betrieb kennt es nicht; ältere Datenb
   await s.stop();
   await new Promise((r) => setTimeout(r, 300));
   const db = new DatabaseSync(path.join(s.dir, 'gutkeeper.db'));
-  for (const col of ['pw_temp', 'med', 'prefs', 'prefs_rev']) db.exec(`ALTER TABLE users DROP COLUMN ${col}`); // Stand älterer Versionen
+  for (const col of ['pw_temp', 'med', 'prefs', 'prefs_rev', 'img_key']) db.exec(`ALTER TABLE users DROP COLUMN ${col}`); // Stand älterer Versionen
   db.close();
   const m = await start({ MULTIUSER: '1' }, s.dir);
   const c = client(m.base), bob = client(m.base);

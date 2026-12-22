@@ -8,6 +8,7 @@ const log = require('./log');
 const { db, q, qf, U, deleteUser, RE_DATE } = require('./db');
 const { sync, wipe, foodOn } = require('./sync');
 const e2ee = require('./e2ee');
+const imageKey = require('./image-key');
 const { wrap } = require('./crypto-wrap');
 const bk = require('./backups');
 const auth = require('./auth');
@@ -113,7 +114,7 @@ function configInfo() {
     auth: cfg.NO_AUTH ? 'none' : 'password', multi: cfg.MULTIUSER, needsSetup: auth.needsSetup(), minPassword: auth.MIN_PASSWORD, onboarding: cfg.ONBOARDING, instance: INSTANCE,
   };
 }
-const meInfo = (u) => ({ user: publicUser(u), food: foodOn(u), med: !!u.med, prefs: u.prefs !== null, e2ee: !!u.e2ee, fullAccess: fullAccess(), multi: cfg.MULTIUSER, pwTemp: !!u.pw_temp });
+const meInfo = (u) => ({ user: publicUser(u), food: foodOn(u), med: !!u.med, prefs: u.prefs !== null, ...(cfg.STATS_IMAGES ? { imgKey: !!u.img_key } : {}), e2ee: !!u.e2ee, fullAccess: fullAccess(), multi: cfg.MULTIUSER, pwTemp: !!u.pw_temp });
 // Zeitstempel für Dateinamen: vom Gerät (Ortszeit) übernehmen, wenn er die Form 2026-11-17_1432 hat, sonst Serverzeit
 const stampOf = (s) => (/^\d{4}-\d{2}-\d{2}_\d{4}$/.test(String(s || '')) ? s : new Date().toISOString().slice(0, 16).replace('T', '_').replace(':', ''));
 const downloadHeaders = (name, type) => ({ 'Content-Type': type, 'Content-Disposition': `attachment; filename="${name}"` });
@@ -136,6 +137,10 @@ async function handleApi(req, res, url, ip) {
   const p = url.pathname;
   if (p === '/api/health') return sendJson(res, { status: 'ok', version: cfg.VERSION });
   if (p === '/api/config') return sendJson(res, configInfo());
+  if (p.startsWith('/api/image/')) { // Statistik-Bilder: eigener Schlüssel statt Sitzung
+    const r = imageKey.handle(req, url);
+    return r.svg ? send(res, 200, r.svg, { 'Content-Type': 'image/svg+xml; charset=utf-8' }) : sendJson(res, r.json, r.code);
+  }
 
   // ---- Anmeldung ----
   if (p === '/api/login' && req.method === 'POST') {
@@ -200,6 +205,14 @@ async function handleApi(req, res, url, ip) {
       if (typeof b.prefs === 'boolean' && b.prefs !== (u.prefs !== null)) U.setPrefs(u.id, b.prefs ? '' : null);
       const now = U.byId(u.id);
       return sendJson(res, { food: foodOn(now), med: !!now.med, prefs: now.prefs !== null });
+    });
+  }
+  if (p === '/api/account/image-key' && req.method === 'POST') { // Zugang für die Statistik-Bilder erstellen (ersetzt den alten) oder sperren
+    return withBody((u, b) => {
+      if (b.on !== true) { imageKey.revoke(u); return sendJson(res, { ok: true }); }
+      if (!cfg.STATS_IMAGES) return fail(res, 404, 'off');
+      if (u.e2ee) return fail(res, 409, 'e2ee'); // der Server kann verschlüsselte Einträge nicht auswerten
+      return sendJson(res, { ok: true, key: imageKey.create(u) });
     });
   }
   if (p === '/api/account/password' && req.method === 'POST') {

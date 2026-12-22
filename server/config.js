@@ -37,6 +37,7 @@ const cfg = {
   NO_AUTH: env.NO_AUTH === '1' && env.MULTIUSER !== '1', // nur für lokale Tests: Server ganz ohne Anmeldung (nicht für den Betrieb!)
   FOOD_DEFAULT: env.FOOD_DEFAULT === '1', // Voreinstellung für „Essen aufzeichnen“ (jede Person kann sie selbst ändern)
   ONBOARDING: env.ONBOARDING !== '0', // geführter Einstieg nach der ersten Anmeldung (einmal je Konto und Gerät), standardmäßig an, 0 = aus
+  STATS_IMAGES: env.STATS_IMAGES === '1', // Statistik-Bilder für Home Assistant erlauben (jede Person erstellt ihren Zugang selbst), standardmäßig aus
   ADMIN_FULL_ACCESS: env.ADMIN_FULL_ACCESS !== '0', // Admin darf Backups und Gesamt-Export aller Daten nutzen (0 = nur Konten verwalten)
   SESSION_SECRET: String(env.SESSION_SECRET || ''), // optional: fester Schlüssel für die Anmelde-Cookies (sonst Datei data/session.key)
   SESSION_DAYS: 180, // Lebensdauer einer Sitzung ohne Nutzung; jede Anfrage nach mehr als RENEW_HOURS verlängert sie (gleitend)
