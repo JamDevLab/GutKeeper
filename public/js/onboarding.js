@@ -126,17 +126,17 @@ const STEPS = [
   { // App-Sperre (lokale PIN), danach optional Fingerabdruck/Gesicht
     can: lockAvailable,
     needed: () => !lockOn(),
-    title: () => t('App-Sperre'),
+    title: () => t('App-Sperre (optional)'),
     value: () => (lockOn() ? (bioEnabled() ? t('PIN und Fingerabdruck / Gesicht') : t('PIN')) : t('Nicht eingerichtet')),
     where: () => (multi() ? t('Konto und Sicherheit') : t('Sicherheit')),
     render(box, ctx) {
       if (!lockOn()) {
-        box.append(para(t('Schützt die App mit einer PIN, falls jemand dein entsperrtes Handy in die Hand nimmt. Die Einträge werden dadurch nicht verschlüsselt.')),
+        box.append(para(t('Schützt die App mit einer PIN, falls jemand dein entsperrtes Handy in die Hand nimmt. Du musst sie dann vor dem Eintragen eingeben, das dauert jedes Mal etwas länger. Die Einträge werden dadurch nicht verschlüsselt.')),
           ...(S.standalone ? [] : [para(t('Die PIN gilt nur auf diesem Gerät und geht nie an den Server. Mit dem Server-Passwort lässt sie sich zurücksetzen.'), 'bk-2')]),
           el('div', { class: 'drow' }, dbtn(t('PIN festlegen …'), async () => {
             const p = await askNewPin(t('PIN festlegen'));
             if (p) { await setPin(p); ctx.rerender(); }
-          }, 'primary')));
+          }))); // bewusst nicht hervorgehoben: Schnelles Eintragen ist wichtiger
         return;
       }
       box.append(para(t('Die App-Sperre ist eingeschaltet.')));

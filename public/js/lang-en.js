@@ -275,6 +275,8 @@ export const T = {
   "Aktuelle PIN": "Current PIN",
   "Weiter": "Next",
   "App-Sperre": "App lock",
+  "App-Sperre (optional)": "App lock (optional)",
+  "Schützt die App mit einer PIN, falls jemand dein entsperrtes Handy in die Hand nimmt. Du musst sie dann vor dem Eintragen eingeben, das dauert jedes Mal etwas länger. Die Einträge werden dadurch nicht verschlüsselt.": "Protects the app with a PIN if someone picks up your unlocked phone. You then have to enter it before adding an entry, which takes a little longer each time. It does not encrypt your entries.",
   "Quellcode": "Source code",
   "Fehler melden oder Idee vorschlagen": "Report a bug or suggest a feature",
   "GitHub-Issues": "GitHub issues",
