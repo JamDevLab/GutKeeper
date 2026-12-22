@@ -5,7 +5,7 @@
 # The first account becomes admin (one-time code in the log: docker compose logs)
 services:
   gutkeeper:
-    image: ghcr.io/jamdevlab/gutkeeper:1
+    image: ghcr.io/jamdevlab/gutkeeper:latest
     container_name: gutkeeper
     restart: unless-stopped
     user: "1000:1000"

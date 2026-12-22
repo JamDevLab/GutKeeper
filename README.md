@@ -63,7 +63,7 @@ Create an empty folder (e.g. `~/gutkeeper`) with this `compose.yml`:
 ```yaml
 services:
   gutkeeper:
-    image: ghcr.io/jamdevlab/gutkeeper:1   # 1 = always the latest 1.x
+    image: ghcr.io/jamdevlab/gutkeeper:latest
     container_name: gutkeeper
     restart: unless-stopped
     user: "1000:1000"                       # must be able to write to ./data

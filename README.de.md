@@ -63,7 +63,7 @@ Lege einen leeren Ordner an (z. B. `~/gutkeeper`) mit dieser `compose.yml`:
 ```yaml
 services:
   gutkeeper:
-    image: ghcr.io/jamdevlab/gutkeeper:1   # 1 = immer die neueste 1.x
+    image: ghcr.io/jamdevlab/gutkeeper:latest
     container_name: gutkeeper
     restart: unless-stopped
     user: "1000:1000"                       # muss in ./data schreiben dürfen
