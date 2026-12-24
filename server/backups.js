@@ -47,8 +47,8 @@ async function makeBackup(tag) {
     fs.rmSync(tmp, { force: true });
     db.exec(`VACUUM INTO '${tmp.replace(/'/g, "''")}'`);
     try {
-      if (BACKUP_PASSWORD) fs.writeFileSync(fileOf(name), JSON.stringify(await wrap(fs.readFileSync(tmp), BACKUP_PASSWORD, 'db')));
-      else fs.renameSync(tmp, fileOf(name));
+      if (BACKUP_PASSWORD) fs.writeFileSync(tmp, JSON.stringify(await wrap(fs.readFileSync(tmp), BACKUP_PASSWORD, 'db')));
+      fs.renameSync(tmp, fileOf(name)); // erst fertig geschrieben sichtbar
     } finally { fs.rmSync(tmp, { force: true }); }
   }
   for (const x of listBackups().slice(BACKUP_KEEP)) fs.rmSync(fileOf(x.name), { force: true });

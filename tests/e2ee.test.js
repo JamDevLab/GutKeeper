@@ -237,3 +237,16 @@ test('Server: Änderungen anderer Geräte während der Umstellung gehen nicht ve
   assert.equal((await call('POST', '/api/e2ee/disable', { entries: [e2], foods: [f2], base: old })).json.error, 'incomplete', 'auch beim Ausschalten');
   assert.equal((await call('POST', '/api/e2ee/disable', { entries: [e2], foods: [f2], base: await base() })).status, 200);
 });
+
+test('Server: nach der Umstellung laden andere Geräte alles neu, damit gelöschte Einträge dort verschwinden', async () => {
+  const c = await loadCipher(), s = await start(), call = api(s.base);
+  const raw = c.newDataKeyBytes(), key = await c.importKey(raw), bundle = await c.wrapDataKey(raw, c.newRecoveryCode().bytes);
+  const e1 = entry('eintrag-0001'), e2 = entry('eintrag-0002');
+  const old = (await call('POST', '/api/sync', { since: 0, changes: [e1, e2] })).json.epoch;
+  await call('POST', '/api/sync', { since: 0, changes: [{ ...e2, deleted: 1, updated_at: e2.updated_at + 1 }] });
+  const r = await call('POST', '/api/e2ee/enable', { key: bundle, entries: [await c.sealRow('e', e1, key)], foods: [] });
+  assert.equal(r.status, 200); assert.notEqual(r.json.epoch, old);
+  assert.equal((await call('POST', '/api/sync', { since: 0, epoch: old, e2ee: false })).json.mode, true, 'erst den Schlüssel abfragen');
+  assert.equal((await call('POST', '/api/sync', { since: 0, epoch: old, e2ee: true })).json.reset, true);
+  assert.equal((await call('POST', '/api/sync', { since: 0, epoch: r.json.epoch, e2ee: true })).json.changes.length, 1);
+});

@@ -34,7 +34,7 @@ export const viewEntries = () => {
 };
 export const getEntry = (id) => S.entries[id] || S.remote[id];
 export function purgeOld() {
-  const c = cutoff(); if (!c) return false;
+  const c = cutoff(); if (!c || serverConn()?.adopt) return false; // frisch verbunden: der neue Server hat die Einträge noch nicht
   let changed = false;
   for (const [id, e] of Object.entries(S.entries)) {
     if (e.date < c && !e._d) {
@@ -57,12 +57,14 @@ export function addEntry(s) {
   const e = { id: uid(), ...fields(s), updated_at: Date.now(), deleted: 0, _d: 1 };
   S.entries[e.id] = e; persist(); scheduleSync(); return e;
 }
+// Immer neuer als der bisherige Stand, sonst verwirft der Server die Änderung, wenn die Uhr dieses Geräts nachgeht
+const stamp = (old) => Math.max(Date.now(), ((old && old.updated_at) || 0) + 1);
 export function updateEntry(id, s) {
-  S.entries[id] = { ...getEntry(id), ...fields(s), updated_at: Date.now(), deleted: 0, _d: 1 };
+  S.entries[id] = { ...getEntry(id), ...fields(s), updated_at: stamp(getEntry(id)), deleted: 0, _d: 1 };
   persist(); scheduleSync();
 }
 export function setDeleted(id, flag) {
-  S.entries[id] = { ...getEntry(id), deleted: flag ? 1 : 0, updated_at: Date.now(), _d: 1 };
+  S.entries[id] = { ...getEntry(id), deleted: flag ? 1 : 0, updated_at: stamp(getEntry(id)), _d: 1 };
   persist(); scheduleSync();
 }
 
@@ -80,11 +82,11 @@ export function addFood(s) {
   S.foods[f.id] = f; persistFoods(); scheduleSync(); return f;
 }
 export function updateFood(id, s) {
-  S.foods[id] = { ...S.foods[id], ...foodFields(s), updated_at: Date.now(), deleted: 0, _d: 1 };
+  S.foods[id] = { ...S.foods[id], ...foodFields(s), updated_at: stamp(S.foods[id]), deleted: 0, _d: 1 };
   persistFoods(); scheduleSync();
 }
 export function setFoodDeleted(id, flag) {
-  S.foods[id] = { ...S.foods[id], deleted: flag ? 1 : 0, updated_at: Date.now(), _d: 1 };
+  S.foods[id] = { ...S.foods[id], deleted: flag ? 1 : 0, updated_at: stamp(S.foods[id]), _d: 1 };
   persistFoods(); scheduleSync();
 }
 // Einstellungen des Kontos, die der Server meldet (Anmeldung, /api/me, Abgleich). true = etwas hat sich geändert
@@ -113,7 +115,7 @@ export async function setIntake(key, on) {
 // Alle Essens-Einträge bzw. Medikamente löschen (mit Server als „gelöscht“ markieren, damit andere Geräte nachziehen)
 export function wipeFoods(med = false) {
   if (S.standalone) S.foods = Object.fromEntries(Object.entries(S.foods).filter(([, f]) => isMed(f) !== med));
-  else { const now = Date.now(); for (const f of Object.values(S.foods)) if (!f.deleted && isMed(f) === med) S.foods[f.id] = { ...f, deleted: 1, updated_at: now, _d: 1 }; }
+  else { for (const f of Object.values(S.foods)) if (!f.deleted && isMed(f) === med) S.foods[f.id] = { ...f, deleted: 1, updated_at: stamp(f), _d: 1 }; }
   persistFoods(); scheduleSync();
 }
 // Zuletzt gegessene Speisen bzw. eingenommene Medikamente (ohne Doppelte) als Schnellauswahl
@@ -182,9 +184,9 @@ export async function sync() {
     if (data.mode) { await onModeMismatch(data); S.online = true; return; } // Konto und Gerät sind nicht im selben Verschlüsselungs-Modus
     if (data.reset) { // Daten wurden auf einem anderen Gerät gelöscht
       // Auf einem anderen Gerät wurde alles gelöscht. Noch nicht gesendete Einträge dieses Geräts bleiben erhalten und werden mit dem neuen Stand gesendet.
-      const keepE = Object.fromEntries(Object.entries(S.entries).filter(([, x]) => x._d && !x.deleted));
-      const keepF = Object.fromEntries(Object.entries(S.foods).filter(([, x]) => x._d && !x.deleted));
-      const kept = Object.keys(keepE).length + Object.keys(keepF).length;
+      const keepE = Object.fromEntries(Object.entries(S.entries).filter(([, x]) => x._d));
+      const keepF = Object.fromEntries(Object.entries(S.foods).filter(([, x]) => x._d));
+      const kept = [...Object.values(keepE), ...Object.values(keepF)].filter((x) => !x.deleted).length;
       if (kept) toast(t('{n} nicht gesendete Einträge bleiben erhalten und werden gesendet.', { n: kept }));
       S.entries = keepE; S.seq = 0; S.foods = keepF; S.foodSeq = 0; S.epoch = data.epoch; LS.set('epoch', S.epoch); persist(); persistFoods(); S.online = true;
       refreshSoft(); scheduleSync(100); return;

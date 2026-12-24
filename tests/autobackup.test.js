@@ -35,7 +35,7 @@ async function setup({ vaultMode = 'idb', noKey = false, lang = 'de' } = {}) {
   const head = `const DEV = { get: (k, d) => (__mem.has(k) ? JSON.parse(__mem.get(k)) : d), set: (k, v) => __mem.set(k, JSON.stringify(v)) };
 const LS = DEV, isEn = __lang === 'en', fileBase = () => 'gutkeeper', stampStr = () => '2026-01-01_0000', todayStr = () => '2026-01-01';
 const { deriveWrapKey, wrapTextKey } = __cipher, t = (s) => s, plugin = () => __fs, S = { standalone: true, locked: false };
-const activeEntries = () => [1], backupData = () => ({ entries: [{ id: 'e1', note: 'geheim' }] }), exportJson = () => '', toast = () => {}, vault = __vault;
+const activeEntries = () => globalThis.__entries || [1], activeFoods = () => [], activeMeds = () => globalThis.__meds || [], backupData = () => ({ entries: [{ id: 'e1', note: 'geheim' }] }), exportJson = () => '', toast = () => {}, vault = __vault;
 const backupAge = () => null, backupDue = () => false;`;
   const code = src('autobackup.js').split('\n').filter((l) => !l.startsWith('import ')).join('\n');
   const mod = await load(`${head}\n${code}\n// Lauf ${++run}`); // eindeutiger Text, sonst nimmt Node das Modul aus dem Zwischenspeicher
@@ -129,4 +129,15 @@ test('Rotation sortiert nach Zeitstempel und lässt fremde Dateien liegen', asyn
   assert.equal(await mod.plainAutoCount(), 2);
   assert.equal(await mod.runAutoBackup(true), true);
   assert.deepEqual([...files.keys()].sort(), ['gutkeeper-auto-2025-01-02_0000.json', 'gutkeeper-auto-2026-01-01_0000.json', 'notiz.json']);
+});
+
+test('Auto-Backup läuft auch, wenn nur Medikamente eingetragen sind', async () => {
+  const { mod, files } = await setup();
+  try {
+    globalThis.__entries = [];
+    assert.equal(await mod.runAutoBackup(true), null);
+    globalThis.__meds = [1];
+    assert.equal(await mod.runAutoBackup(true), true);
+    assert.equal(files.size, 1);
+  } finally { delete globalThis.__entries; delete globalThis.__meds; }
 });

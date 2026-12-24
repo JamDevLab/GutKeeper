@@ -8,7 +8,7 @@ import { S } from './state.js';
 import { pendingCount, persist, persistFoods, sync } from './store.js';
 import { download } from './transfer.js';
 import { refreshViews, toast } from './ui.js';
-import { el, openOverlay } from './util.js';
+import { LS, el, openOverlay } from './util.js';
 import { vault } from './vault.js';
 
 const card = (title, ...kids) => el('div', { class: 'dcard' }, el('h3', {}, title), ...kids);
@@ -88,7 +88,7 @@ export async function enableFlow() {
     res.close();
     if (r.status !== 200) { done(errText(r)); return; }
     await vault.setDataKey(raw);
-    S.dataKey = key; S.e2eeServer = true; S.needKey = false; S.seq = 0; S.foodSeq = 0; persist(); persistFoods();
+    S.dataKey = key; S.e2eeServer = true; S.needKey = false; S.seq = 0; S.foodSeq = 0; S.epoch = r.json.epoch || S.epoch; LS.set('epoch', S.epoch); persist(); persistFoods();
     done(t('Verschlüsselung ist eingeschaltet.') + (r.json.purged ? ' ' + t('Ältere Server-Backups wurden gelöscht.') : '')
       + (r.json.backupsKept ? ' ' + t('Ältere Server-Backups enthalten noch unverschlüsselte Daten. Du kannst sie unter „Administration“ löschen.') : ''));
   } catch (err) {
@@ -112,7 +112,7 @@ async function disableFlow() {
     const r = await call('POST', '/api/e2ee/disable', { entries: e.rows, foods: f.rows, base: all.base });
     if (r.status !== 200) { done(errText(r)); return; }
     await vault.clearDataKey();
-    S.dataKey = null; S.e2eeServer = false; S.needKey = false; S.seq = 0; S.foodSeq = 0; persist(); persistFoods();
+    S.dataKey = null; S.e2eeServer = false; S.needKey = false; S.seq = 0; S.foodSeq = 0; S.epoch = r.json.epoch || S.epoch; LS.set('epoch', S.epoch); persist(); persistFoods();
     done(t('Verschlüsselung ist ausgeschaltet.'));
   } catch (err) { done(t('Das hat nicht geklappt: {m}', { m: String((err && err.message) || err) })); }
   finally { S.busyE2ee = false; }

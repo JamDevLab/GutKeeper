@@ -6,7 +6,7 @@ import { deriveWrapKey, wrapTextKey } from './cipher.js';
 import { fileBase, t } from './i18n.js';
 import { plugin } from './native.js';
 import { S } from './state.js';
-import { activeEntries } from './store.js';
+import { activeEntries, activeFoods, activeMeds } from './store.js';
 import { backupData, exportJson } from './transfer.js';
 import { toast } from './ui.js';
 import { vault } from './vault.js';
@@ -70,7 +70,7 @@ export async function plainAutoCount() {
 
 export async function runAutoBackup(force = false) {
   const P = plugin('Filesystem'), d = autoDays();
-  if (!P || !S.standalone || S.locked || (!d && !force) || !activeEntries().length) return null;
+  if (!P || !S.standalone || S.locked || (!d && !force) || !(activeEntries().length || activeFoods().length || activeMeds().length)) return null;
   const st = autoState();
   if (!force && st) { // fällig? Nach einem Fehler erst nach einer Stunde wieder versuchen
     if (st.ok ? Date.now() - st.at < d * DAY - 3600000 : Date.now() - st.at < 3600000) return null;
