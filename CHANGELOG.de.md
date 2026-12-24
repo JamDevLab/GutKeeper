@@ -2,6 +2,13 @@
 
 [English](CHANGELOG.md) · **Deutsch**
 
+## [Unreleased]
+
+- **Mit einem Server verbinden:** Einträge, die älter als der Speicherzeitraum des Geräts sind, konnten vor dem Hochladen gelöscht werden, etwa nach dem Trennen und erneuten Verbinden. Sie werden jetzt zuerst hochgeladen.
+- **Nachgehende Uhr:** Eine Änderung auf einem Gerät, dessen Uhr hinter der eines anderen lag, konnte verloren gehen. Jetzt gilt immer die letzte Änderung.
+- **Ende-zu-Ende-Verschlüsselung ein- oder ausschalten:** Vorher gelöschte Einträge blieben auf anderen Geräten sichtbar. Die anderen Geräte laden jetzt alles neu.
+- **Automatische Backups:** Sie laufen auch, wenn nur Essen oder Medikamente eingetragen sind. Verschlüsselte Server-Backups erscheinen erst in der Liste, wenn sie vollständig sind.
+
 ## 1.3.0
 
 Aktualisiere den Server und alle Geräte, bevor du Medikamente oder den Einstellungs-Abgleich einschaltest. Ältere Versionen zeigen Medikamente als Essen an.

@@ -2,6 +2,13 @@
 
 **English** · [Deutsch](CHANGELOG.de.md)
 
+## [Unreleased]
+
+- **Connecting to a server:** entries older than the storage period of the device could be deleted before they were uploaded, for example after disconnecting and connecting again. They are now uploaded first.
+- **Device clock running slow:** a change made on a device whose clock was behind another one could be lost. The latest change now always wins.
+- **Turning end-to-end encryption on or off:** entries deleted before that stayed visible on other devices. The other devices now load everything again.
+- **Automatic backups:** they also run when only food or medication has been logged. Encrypted server backups appear in the list only once they are complete.
+
 ## 1.3.0
 
 Update the server and all devices before you turn on medication or settings sync. Older versions show medication as food.
