@@ -16,6 +16,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Version aus Tag und package.json prüfen
+        run: |
+          P="$(node -p "require('./package.json').version")"
+          [ "${GITHUB_REF_NAME#v}" = "$P" ] || { echo "::error::Tag $GITHUB_REF_NAME passt nicht zu package.json ($P)"; exit 1; }
       - run: npm test
 
   docker:
