@@ -1,6 +1,6 @@
 {
   "name": "gutkeeper",
-  "version": "1.3.1",
+  "version": "1.3.2",
   "description": "Selbst gehostetes Darm-Tagebuch / self-hosted bowel diary (PWA): Stuhlgänge erfassen, Bristol-Skala, Statistik, PDF-Bericht – offline-fähig, mit Sync und optionaler Ende-zu-Ende-Verschlüsselung.",
   "keywords": [
     "bowel-diary",
@@ -31,6 +31,6 @@
     "start": "node --disable-warning=ExperimentalWarning server/index.js",
     "dev": "ALLOW_ANY=1 node --disable-warning=ExperimentalWarning --watch server/index.js",
     "build:static": "node tools/build-static.js",
-    "test": "node --disable-warning=ExperimentalWarning --test tests/server.test.js tests/e2ee.test.js tests/remote.test.js tests/client.test.js tests/autobackup.test.js tests/consistency.test.js tests/pdfcrypt.test.js tests/auth.test.js"
+    "test": "node --disable-warning=ExperimentalWarning --test tests/server.test.js tests/e2ee.test.js tests/remote.test.js tests/client.test.js tests/devices.test.js tests/autobackup.test.js tests/consistency.test.js tests/pdfcrypt.test.js tests/auth.test.js"
   }
 }

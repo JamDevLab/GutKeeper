@@ -2,6 +2,22 @@
 
 [English](CHANGELOG.md) · **Deutsch**
 
+## 1.3.2
+
+- **Mehrere Tabs:** Zwei offene Tabs der App konnten sich gegenseitig Einträge überschreiben. Jetzt geben sie jede Änderung aneinander weiter.
+- **Kontowechsel:** Meldete sich in einem zweiten Tab ein anderes Konto an, konnte der erste Tab seine Einträge an dieses Konto senden. Er lädt jetzt stattdessen neu.
+- **Einträge nach einem langsamen Start:** Antwortete der verschlüsselte Speicher nicht rechtzeitig, wich die App auf den normalen Browser-Speicher aus, und diese Einträge fehlten beim nächsten Start. Sie werden jetzt übernommen, und die lesbare Kopie wird gelöscht.
+- **Alle Daten löschen:** Einträge konnten zurückkommen, wenn noch ein Abgleich lief.
+- **Ende-zu-Ende-Verschlüsselung vom Server ausgeschaltet:** Dieses Gerät fragt jetzt nach, bevor es Einträge lesbar sendet. Bis du zustimmst, gleicht es nicht ab.
+- **Langsame Verbindungen:** Der erste Abgleich und große Abgleiche haben 60 statt 8 Sekunden Zeit.
+- **Server-Backup wiederherstellen:** Große Backups enden nicht mehr mit einer falschen Fehlermeldung, und Fehler nennen die Ursache. Auch Konten, die nur Essen oder Medikamente enthalten, lassen sich wiederherstellen.
+- **Vom Server trennen:** „Alles vom Server laden“ geht im Offline-Modus nicht mehr, weil ältere Einträge sonst ohne Hinweis fehlen würden.
+- **Backup-Erinnerung:** Sie erscheint auch, wenn nur Essen oder Medikamente eingetragen sind.
+- **Import:** Datumsangaben, die es nicht gibt, etwa der 30. Februar, werden abgelehnt.
+- **Rückblick:** Nach der Umstellung auf Sommerzeit waren die Balken um einen Tag verschoben.
+- **Sperrbildschirm:** Die App dahinter ist nicht mehr mit der Tab-Taste oder einer Vorlesefunktion erreichbar.
+- **Sicherheit am Server:** Bei manchen Reverse-Proxys kam ein gefälschter `X-Real-IP`-Kopf an der Prüfung auf das private Netz vorbei. Widersprechen sich `X-Real-IP` und `X-Forwarded-For`, zählt jetzt die öffentliche Adresse. Unverschlüsselte Reste abgebrochener Backups werden beim Start entfernt.
+
 ## 1.3.1
 
 - **Reverse Proxy:** Mit `TRUST_PROXY=1` konnte ein Besucher vorgeben, im Heimnetz zu sein, wenn der Proxy seinen Header `X-Real-IP` durchließ, und so die Netzwerkprüfung und die Anmeldesperre umgehen. Jetzt zählt zuerst die Adresse, die der Proxy an `X-Forwarded-For` anhängt. Setzt dein Proxy nur `X-Real-IP`, muss er `X-Forwarded-For` entfernen oder überschreiben.

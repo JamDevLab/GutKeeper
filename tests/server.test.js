@@ -1137,3 +1137,21 @@ test('Icon-Menü der Web-App: Kurzbefehle im Manifest je Sprache', async () => {
   assert.deepEqual(await names('de'), [['Stuhl', '/?add=stool'], ['Essen', '/?add=food']]);
   assert.deepEqual(await names('en'), [['Stool', '/?add=stool'], ['Food', '/?add=food']]);
 });
+
+test('Backup: auch ein Konto nur mit Essen und Medikamenten wird automatisch gesichert und lässt sich zurückspielen', async () => {
+  const s = await start({ FOOD_DEFAULT: '1' });
+  const c = client(s.base);
+  await c.post('/api/sync', { since: 0, changes: [], foodSince: 0, foodChanges: [food('essen-0001', 'Haferflocken')] });
+  await s.stop();
+  const tmp = path.join(s.dir, 'backups', 'gutkeeper-2026-01-01_000000-auto.db.tmp'); // Rest eines abgebrochenen Backups (unverschlüsselt)
+  fs.writeFileSync(tmp, 'Klartext');
+  const again = await start({ FOOD_DEFAULT: '1' }, s.dir), c2 = client(again.base);
+  assert.equal(fs.existsSync(tmp), false, 'der Rest wird beim Start entfernt');
+  let list = [];
+  for (let i = 0; i < 40 && !list.length; i++) { list = (await c2.get('/api/backups')).json.backups; if (!list.length) await new Promise((r) => setTimeout(r, 50)); }
+  assert.equal(list.length, 1, 'automatisches Backup beim Start');
+  await c2.post('/api/wipe');
+  assert.equal((await c2.post('/api/restore', { name: list[0].name })).status, 200);
+  assert.equal((await c2.get('/api/foods')).json.foods[0].text, 'Haferflocken');
+  await again.stop();
+});

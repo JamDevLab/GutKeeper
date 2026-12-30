@@ -9,7 +9,7 @@ import { vault } from './vault.js';
 
 export { monthFloor };
 // Die Oberfläche trägt sich hier ein (vermeidet einen Import-Kreis zwischen Speicher und Oberfläche)
-export const hooks = { promptKey: () => {} };
+export const hooks = { promptKey: () => {}, confirmPlain: () => {} };
 
 // Verschlüsselung geht nur mit Server, WebCrypto und dem verschlüsselten Geräte-Speicher (HTTPS bzw. localhost)
 export const supported = () => vault.mode === 'idb' && !S.standalone;
@@ -38,8 +38,10 @@ export async function onModeMismatch(data) {
   S.e2eeServer = !!data.e2ee;
   if (data.e2ee && !S.dataKey) { // Konto ist verschlüsselt (z. B. auf einem anderen Gerät eingeschaltet), dieses Gerät hat noch keinen Schlüssel
     if (!S.needKey) { S.needKey = true; hooks.promptKey(); }
-  } else if (!data.e2ee && S.dataKey) { // auf einem anderen Gerät wieder ausgeschaltet: lokalen Schlüssel verwerfen
-    await vault.clearDataKey(); S.dataKey = null; S.needKey = false;
+  } else if (!data.e2ee && S.dataKey && !S.plainAsked) {
+    // Auf einem anderen Gerät ausgeschaltet, oder der Server behauptet das nur. Ohne Rückfrage gingen neue Einträge ab jetzt lesbar an ihn.
+    // Bis zur Zustimmung bleibt der Schlüssel; der Server nimmt dann nichts an und bekommt nichts Lesbares.
+    S.plainAsked = true; hooks.confirmPlain();
   }
 }
 

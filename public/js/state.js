@@ -27,7 +27,7 @@ export const S = {
   // Offline-Modus („Nur auf diesem Gerät“): mit Server-Installation, aber ohne jeden Abgleich, bis er wieder ausgeschaltet wird
   offline: !standalone && !!DEV.get('offline', false),
   // Ende-zu-Ende-Verschlüsselung: Schlüssel dieses Geräts, Zustand am Server (null = unbekannt), Schlüssel fehlt, Umstellung läuft
-  dataKey, e2eeServer: null, needKey: false, busyE2ee: false,
+  dataKey, e2eeServer: null, needKey: false, plainAsked: false, busyE2ee: false,
   // Anmeldung
   config, auth: LS.get('auth', {}), sessionUnlocked: fresh, user: DEV.get('session', null), me: null, hiddenAt: 0, stayOnReturn: 0, sharing: 0, locked: false,
   // Oberfläche

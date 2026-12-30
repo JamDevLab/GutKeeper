@@ -9,7 +9,7 @@ import { viewEntries } from './store.js';
 import { download, shareNativeB64 } from './transfer.js';
 import { isNative } from './native.js';
 import { toast } from './ui.js';
-import { DEV, ICON, addDays, el, fmtN, openOverlay, parseD, playAnim, todayStr, ymd } from './util.js';
+import { DEV, ICON, addDays, diffDays, el, fmtN, openOverlay, parseD, playAnim, todayStr, ymd } from './util.js';
 import { sheetHead } from './form.js';
 
 const W = 1080, H = 1350;
@@ -34,7 +34,7 @@ const TYPE_COL = ['#8b5a33', '#b07a3e', '#6fa577', '#2f9a72', '#d9a62e', '#e07b2
 export function rewindStats(entries, from, to) {
   const inR = entries.filter((e) => e.date >= from && e.date <= to);
   const stools = inR.filter((e) => e.consistency > 0);
-  const days = Math.round((parseD(to) - parseD(from)) / 86400000) + 1;
+  const days = diffDays(from, to) + 1;
   const byType = Array(8).fill(0), hours = Array(24).fill(0), wd = Array(7).fill(0), perDate = {};
   for (const e of stools) {
     byType[e.consistency]++;
@@ -50,7 +50,7 @@ export function rewindStats(entries, from, to) {
   // Balken je Tag (bis 40 Tage), je Woche (bis gut ein Jahr) oder je Kalendermonat
   const size = days > 400 ? 30 : days > 40 ? 7 : 1;
   const bars = Array(size === 30 ? monthIdx(to) - monthIdx(from) + 1 : Math.ceil(days / size)).fill(0);
-  const slot = (d) => (size === 30 ? monthIdx(d) - monthIdx(from) : Math.floor((parseD(d) - parseD(from)) / 86400000 / size));
+  const slot = (d) => (size === 30 ? monthIdx(d) - monthIdx(from) : Math.floor(diffDays(from, d) / size));
   for (const e of stools) bars[Math.min(bars.length - 1, slot(e.date))]++;
   return { n: stools.length, days, perDay: stools.length / days, top, normalPct: stools.length ? Math.round((normal / stools.length) * 100) : 0, streak, logged: dates.size, bars, size, byType, hours, wd, perDate, dates };
 }

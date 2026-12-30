@@ -16,6 +16,7 @@ const OWNER_NAME = PLACEHOLDER; // Name des Hauptkontos (kleinste ID); im Einzel
 function isPrivate(addr) {
   if (!addr) return false;
   if (addr.startsWith('::ffff:')) addr = addr.slice(7);
+  if (!net.isIP(addr)) return false; // Wert aus einem Kopf: keine Adresse, also auch keine private
   if (addr === '::1') return true;
   if (/^f[cd]/i.test(addr) || /^fe80/i.test(addr)) return true; // IPv6 ULA / link-local
   const m = addr.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
@@ -57,9 +58,10 @@ function fromProxy(req) {
 function clientIp(req) {
   const remote = req.socket.remoteAddress;
   if (cfg.TRUST_PROXY && fromProxy(req)) {
-    // X-Forwarded-For zuerst: Den letzten Eintrag hängt der Proxy selbst an. Ein X-Real-IP des Besuchers lassen manche Proxys durch.
-    const real = String(req.headers['x-forwarded-for'] || '').split(',').pop().trim() || req.headers['x-real-ip'];
-    if (real) return real;
+    // Manche Proxys setzen nur einen der beiden Köpfe und reichen den anderen vom Besucher ungeprüft durch (Caddy: X-Real-IP).
+    // Widersprechen sie sich, zählt deshalb die öffentliche Adresse, bei zwei öffentlichen X-Forwarded-For.
+    const seen = [String(req.headers['x-forwarded-for'] || '').split(',').pop().trim(), req.headers['x-real-ip']].filter(Boolean);
+    if (seen.length) return seen.find((a) => !isPrivate(a)) || seen[0];
   }
   return remote;
 }
@@ -208,7 +210,7 @@ function foreignOrigin(req) {
 // ---- Anmeldung ----
 // Schlüssel der Fehlversuchszähler: je Konto (Mehrbenutzer) bzw. ein globaler Zähler für das Hauptkonto (damit gefälschte oder
 // wechselnde Adressen das Durchprobieren nicht umgehen)
-const failKey = (name) => (cfg.MULTIUSER ? 'u:' + String(name || '').trim().toLowerCase() : 'owner');
+const failKey = (name) => (cfg.MULTIUSER ? 'u:' + String(name || '').trim().toLowerCase().slice(0, 64) : 'owner'); // gekürzt: sonst belegt jeder Versuch so viel Speicher, wie der Name lang ist
 async function loginAccount(name, password) { // { user } oder { error }; Einzelnutzer: immer das Hauptkonto
   const u = cfg.MULTIUSER ? U.byName(String(name || '').trim()) : U.owner();
   const ok = await verifyPassword(String(password ?? ''), u && u.pass ? u.pass : await DUMMY_HASH());

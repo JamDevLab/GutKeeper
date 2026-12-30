@@ -269,7 +269,7 @@ const q = {
   summary: prep(`SELECT COUNT(*) AS total, COALESCE(SUM(deleted = 0), 0) AS active,
     MIN(CASE WHEN deleted = 0 THEN date END) AS first, MAX(CASE WHEN deleted = 0 THEN date END) AS last FROM entries WHERE user_id = ?`),
   wipe: prep('DELETE FROM entries WHERE user_id = ?'),
-  countAllUsers: prep('SELECT COUNT(*) AS c FROM entries WHERE deleted = 0 /*global*/'), // nur für den täglichen Backup-Check
+  countAllUsers: prep('SELECT (SELECT COUNT(*) FROM entries WHERE deleted = 0) + (SELECT COUNT(*) FROM foods WHERE deleted = 0) AS c /*global*/'), // nur für den täglichen Backup-Check
 };
 
 // Essen (eigene Tabelle, eigener Änderungszähler je Konto)

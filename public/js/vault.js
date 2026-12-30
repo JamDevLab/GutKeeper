@@ -84,19 +84,23 @@ async function idbVault(db) {
     await done(t);
   };
 
-  // Einmalige Übernahme aus dem localStorage (z. B. wenn die Seite vorher ohne HTTPS lief): danach dort löschen
-  if (!('entries' in cache)) {
-    const moved = [];
-    for (const key of DATA_KEYS) {
-      let v = localStorage.getItem(PREFIX + key);
-      if (v == null) continue;
-      try { cache[key] = JSON.parse(v); moved.push(key); } catch { /* beschädigt: ignorieren */ }
-    }
-    if (moved.length) {
-      await writeKeys(moved);
-      for (const key of DATA_KEYS) { localStorage.removeItem(PREFIX + key); }
-    }
+  // Übernahme aus dem localStorage, danach dort löschen: Die Seite lief vorher ohne HTTPS, oder dieser Speicher antwortete beim letzten Start
+  // nicht rechtzeitig und die App wich aus (siehe createVault). Im zweiten Fall gibt es hier schon Daten, dann zusammenführen.
+  const had = 'entries' in cache, moved = [], seen = [];
+  for (const key of DATA_KEYS) {
+    const v = localStorage.getItem(PREFIX + key);
+    if (v == null) continue;
+    let val;
+    try { val = JSON.parse(v); } catch { continue; /* beschädigt: liegen lassen */ }
+    seen.push(key);
+    if (key === 'entries' || key === 'foods') {
+      const rows = { ...cache[key] };
+      for (const [id, r] of Object.entries(val || {})) if (!rows[id] || r.updated_at > rows[id].updated_at) rows[id] = r; // neuerer Stand gewinnt
+      cache[key] = rows; moved.push(key);
+    } else if (!had || !(key in cache || ['seq', 'foodSeq', 'epoch'].includes(key))) { cache[key] = val; moved.push(key); } // der Abgleichstand gehört zu den Daten hier
   }
+  if (moved.length) await writeKeys(moved);
+  for (const key of seen) localStorage.removeItem(PREFIX + key);
 
   // Schreiben: Änderungen eines Durchgangs werden zusammengefasst und der Reihe nach gespeichert
   let chain = Promise.resolve(), queued = false;

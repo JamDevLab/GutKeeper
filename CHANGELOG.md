@@ -2,6 +2,22 @@
 
 **English** · [Deutsch](CHANGELOG.de.md)
 
+## 1.3.2
+
+- **Several tabs:** two open tabs of the app could overwrite each other's entries. They now pass every change on to each other.
+- **Changing accounts:** if another account signed in in a second tab, the first tab could send its entries to that account. It now reloads instead.
+- **Entries after a slow start:** if the encrypted storage did not respond in time, the app used the browser's normal storage, and those entries were missing at the next start. They are now moved over, and the readable copy is deleted.
+- **Deleting all data:** entries could come back if a sync was still running.
+- **End-to-end encryption turned off by the server:** this device now asks before it sends readable entries. Until you agree, it does not sync.
+- **Slow connections:** the first sync and large syncs have 60 seconds instead of 8.
+- **Restoring a server backup:** large backups no longer end with a wrong error message, and errors name the cause. Accounts that contain only food or medication can be restored too.
+- **Disconnecting from the server:** "Download everything from the server" is no longer possible in offline mode, because older entries would be missing without notice.
+- **Backup reminder:** it also appears when only food or medication has been logged.
+- **Import:** dates that do not exist, such as 30 February, are rejected.
+- **Recap:** the bars were off by one day after the switch to daylight saving time.
+- **Lock screen:** the app behind it can no longer be reached with the Tab key or a screen reader.
+- **Server security:** with some reverse proxies, a forged `X-Real-IP` header could get past the private network check. If `X-Real-IP` and `X-Forwarded-For` disagree, the public address now counts. Unencrypted leftovers of interrupted backups are removed at startup.
+
 ## 1.3.1
 
 - **Reverse proxy:** with `TRUST_PROXY=1`, a visitor could pretend to be on the home network if the proxy passed on their `X-Real-IP` header, and so get around the network check and the login lock. The address the proxy adds to `X-Forwarded-For` now comes first. If your proxy sets only `X-Real-IP`, make it remove or overwrite `X-Forwarded-For`.

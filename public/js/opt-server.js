@@ -3,7 +3,7 @@ import { t } from './i18n.js';
 import { loadRemote } from './remote.js';
 import { S } from './state.js';
 import { activeEntries, cutoff, pendingCount, persist, persistFoods, scheduleSync, sync } from './store.js';
-import { askSheet } from './admin.js';
+import { askSheet, call, errMsg } from './admin.js';
 import { cleanServerUrl, serverConn } from './net.js';
 import { vault } from './vault.js';
 import { refreshViews, toast } from './ui.js';
@@ -15,7 +15,7 @@ import { renderData } from './data.js';
 import { api, btn, card, fmtDT } from './opt-ui.js';
 
 export const fmtSize = (b) => (b < 1048576 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1048576).toFixed(1)} MB`);
-export const bkKind = (n) => (n.endsWith('-auto.db') ? t('automatisch') : n.endsWith('-vor-restore.db') ? t('vor Wiederherstellung') : t('manuell'));
+export const bkKind = (n) => (/-auto\.db(\.enc\.json)?$/.test(n) ? t('automatisch') : /-vor-restore\.db(\.enc\.json)?$/.test(n) ? t('vor Wiederherstellung') : t('manuell'));
 
 export function confirmRestore(b, done) {
   const close = () => ov.remove();
@@ -24,16 +24,15 @@ export function confirmRestore(b, done) {
   cancel.addEventListener('click', close);
   go.addEventListener('click', async () => {
     close();
-    try {
-      const r = await api('/api/restore', { method: 'POST', body: JSON.stringify({ name: b.name }) });
-      S.dataMsg = t('Backup vom {d} wiederhergestellt ({n}).', { d: fmtDT(b.mtime), n: nE(r.count) });
-      if (!S.syncing) await sync(); else scheduleSync(200);
-    } catch { S.dataMsg = t('Wiederherstellen fehlgeschlagen – Server nicht erreichbar?'); }
+    S.dataMsg = t('Bitte warten …'); renderData();
+    const r = await call('POST', '/api/restore', { name: b.name }); // ohne Zeitlimit: große Backups brauchen länger, der Server macht nach einem Abbruch trotzdem weiter
+    S.dataMsg = r.status === 200 ? t('Backup vom {d} wiederhergestellt ({n}).', { d: fmtDT(b.mtime), n: nE(r.json.count) }) : errMsg(r);
+    if (r.status === 200) { if (!S.syncing) await sync(); else scheduleSync(200); }
     refreshViews(); renderData();
   });
   const sheet = el('div', { class: 'sheet', role: 'alertdialog', 'aria-label': t('Backup wiederherstellen') },
     el('h2', {}, t('Backup wiederherstellen?')),
-    el('p', { class: 'warn' }, t('Der Stand vom {d} ({n}) ersetzt die aktuellen Daten auf dem Server und auf allen Geräten. Noch nicht synchronisierte Änderungen auf diesem Handy gehen verloren. Vorher legt der Server automatisch einen Sicherungspunkt vom jetzigen Stand an.', { d: fmtDT(b.mtime), n: b.count == null ? '?' : nE(b.count) })),
+    el('p', { class: 'warn' }, t('Der Stand vom {d} ({n}) ersetzt die aktuellen Daten auf dem Server und auf allen Geräten. Noch nicht synchronisierte Änderungen auf diesem Gerät bleiben erhalten und werden danach gesendet. Vorher legt der Server automatisch einen Sicherungspunkt vom jetzigen Stand an.', { d: fmtDT(b.mtime), n: b.count == null ? '?' : nE(b.count) })),
     el('div', { class: 'btns' }, cancel, go));
   const ov = openOverlay(sheet, close);
 }
@@ -97,6 +96,7 @@ export function serverLinkCard() {
     });
     if (!v) return;
     if (v.all === 'all') {
+      if (S.offline) return msg(t('Im Offline-Modus nicht möglich.')); // sonst fehlten ältere Einträge auf dem Gerät, ohne dass es jemand merkt
       msg(t('Lade alle Einträge …'));
       if (pendingCount() && S.online && !S.offline) await sync();
       if (cutoff()) { // das Gerät speichert nur die letzten Monate: den Rest vom Server holen
