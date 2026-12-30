@@ -30,7 +30,7 @@ function convert(user, toE2ee, body) {
   // Seit dem Laden hat ein anderes Gerät etwas geändert: Der Upload ist veraltet. Ältere Apps senden kein „base“.
   const at = counters(uid);
   if (body.base && (body.base.seq !== at.seq || body.base.foodSeq !== at.foodSeq)) return { error: 'incomplete' };
-  let seq = 0, fseq = 0;
+  let seq = 0, fseq = 0, epoch;
   db.exec('BEGIN');
   try {
     // neue Zähler beginnen oberhalb der alten, damit jedes Gerät beim nächsten Abgleich alle Zeilen neu bekommt
@@ -39,6 +39,7 @@ function convert(user, toE2ee, body) {
     for (const e of entries) q.upsert.run({ user_id: uid, ...e, seq: ++seq });
     for (const f of foods) qf.upsert.run({ user_id: uid, ...f, seq: ++fseq });
     U.setE2ee(uid, toE2ee, body.key);
+    epoch = U.rotateEpoch(uid); // Löschmarken sind weg: andere Geräte laden alles neu, sonst behielten sie gelöschte Einträge
     U.emptyPrefs(uid); // liegen im alten Modus vor: Das nächste Gerät schickt sie im neuen
     db.exec('COMMIT');
   } catch (err) { db.exec('ROLLBACK'); throw err; }
@@ -48,7 +49,7 @@ function convert(user, toE2ee, body) {
   // mit mehreren Konten gehören sie allen, dort entscheidet der Admin.
   let purged = 0;
   if (toE2ee && body.purgeBackups === true && !cfg.MULTIUSER) for (const b of bk.listBackups()) { bk.removeBackup(b.name); purged++; }
-  return { ok: true, seq, foodSeq: fseq, purged, backupsKept: toE2ee && !purged && bk.listBackups().length > 0 };
+  return { ok: true, epoch, seq, foodSeq: fseq, purged, backupsKept: toE2ee && !purged && bk.listBackups().length > 0 };
 }
 
 // Neuen Wiederherstellungscode hinterlegen (der Datenschlüssel bleibt gleich, nur seine Verpackung ändert sich)

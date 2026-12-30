@@ -99,7 +99,7 @@ All settings are environment variables (see [`.env.example`](../.env.example)). 
 | `SESSION_SECRET` | *(empty)* | Optional: fixed key for the sign-in cookies; otherwise it lives in `data/session.key` (not in the backups). |
 | `NO_AUTH` | – | `1` = server without any sign-in, **for local tests only** (e.g. development, automated tests). Not for operation; has no effect with `MULTIUSER=1`. |
 | `ALLOW_ANY` | – | `1` = turns off the restriction to private networks/VPN. **For tests and development only** (`npm run dev` sets it). Not for operation. |
-| `TRUST_PROXY` | `0` | `1` behind a reverse proxy: real client IP from `X-Real-IP`, HTTPS from `X-Forwarded-Proto`. |
+| `TRUST_PROXY` | `0` | `1` behind a reverse proxy: real client IP from the last entry of `X-Forwarded-For`, otherwise from `X-Real-IP`; HTTPS from `X-Forwarded-Proto`. The proxy must set `X-Forwarded-For` itself or remove it, so visitors cannot forge it. |
 | `TRUSTED_PROXY` | – | With `TRUST_PROXY=1`: IP addresses/subnets (IPv4/IPv6, comma-separated, e.g. `172.18.0.0/16,192.168.1.10`) whose forwarded headers are trusted. Empty: any private address (unsafe if other devices share the network). Recommended. |
 | `COOKIE_SECURE` | `auto` | Cookie flag `Secure`: `auto`, `1` or `0`. |
 | `LOCAL_MONTHS` | `12` | Default for how many months a device stores (`0` = everything). Each device can change this under *Settings → Storage and server*. |

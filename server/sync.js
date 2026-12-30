@@ -25,9 +25,9 @@ function syncPrefs(user, inp) {
 
 function sync(user, body) {
   const uid = user.id, food = foodOn(user), e2ee = !!user.e2ee;
-  if (body.epoch && body.epoch !== user.epoch) return { reset: true, epoch: user.epoch, seq: 0, changes: [], food, med: !!user.med, e2ee };
   // Ende-zu-Ende-Verschlüsselung: Gerät und Konto müssen im selben Modus sein, sonst wird nichts gespeichert oder gesendet
   if (!!body.e2ee !== e2ee) return { mode: true, e2ee, epoch: user.epoch, food, med: !!user.med };
+  if (body.epoch && body.epoch !== user.epoch) return { reset: true, epoch: user.epoch, seq: 0, changes: [], food, med: !!user.med, e2ee };
   const since = int(body.since, 0, Number.MAX_SAFE_INTEGER, 0);
   const incoming = Array.isArray(body.changes) ? body.changes.slice(0, 5000) : [];
   // Essen wird nur abgeglichen, wenn das Gerät es anfragt (foodSince vorhanden); ältere Apps kennen das Feld nicht

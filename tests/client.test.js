@@ -339,3 +339,35 @@ test('Statistik-Widget: nur Anzahl, Bristol-Summe und Zeitpunkt, nichts Weiteres
   const r = widgetStats([e('2026-12-22', '08:15', 4), e('2026-12-22', '07:00', 6), e('2026-12-16', '10:00', 3), e('2026-12-15', '10:00', 3), e('2026-12-22', '09:00', 0), e('2026-12-24', '09:00', 5)], new Date('2026-12-22T12:00:00Z'));
   assert.deepEqual(r, { days: { '2026-12-22': [2, 10], '2026-12-16': [1, 3] }, last: '2026-12-22 08:15' });
 });
+
+// store.js ohne Importe laden: Uhr, Speicher und Verbindung kommen aus globalThis.__st
+async function loadStore(st) {
+  globalThis.__st = st;
+  const head = `const S = __st.S, LS = { get: (k, d) => d, set: () => true }, DEV = LS, serverConn = () => __st.conn, uid = () => 'neu-00000001', t = (s) => s, MED = 9;
+const vault = {}, toast = () => {}, applyUrgeColor = () => {}, refreshSoft = () => {}, $ = () => null, document = { dispatchEvent: () => {} }, ymd = (d) => d.toISOString().slice(0, 10);\n`;
+  const code = src('store.js').split('\n').filter((l) => !l.startsWith('import ')).join('\n');
+  return load(head + code + `\n// ${Math.random()}`);
+}
+
+test('Aufbewahrung: direkt nach dem Verbinden wird nichts entfernt, was der neue Server noch nicht hat', async () => {
+  const st = { conn: { url: 'https://neu', adopt: true }, S: { entries: { a: { id: 'a', date: '2001-01-01', updated_at: 1 } }, foods: {}, remote: {}, config: {}, keep: 12 } };
+  const { purgeOld } = await loadStore(st);
+  purgeOld();
+  assert.ok(st.S.entries.a, 'noch nicht hochgeladen, muss bleiben');
+  st.conn = { url: 'https://neu', adopt: false };
+  purgeOld();
+  assert.equal(st.S.entries.a, undefined);
+});
+
+test('Änderungen sind immer neuer als der bisherige Stand, auch wenn die Uhr nachgeht', async () => {
+  const ahead = Date.now() + 3600000;
+  const st = { conn: null, S: { entries: { a: { id: 'a', date: '2026-01-01', updated_at: ahead } }, foods: { f: { id: 'f', meal: 1, updated_at: ahead } }, remote: {}, config: {}, standalone: false } };
+  const store = await loadStore(st);
+  store.updateEntry('a', { date: '2026-01-01', time: '10:00' });
+  assert.equal(st.S.entries.a.updated_at, ahead + 1);
+  store.setDeleted('a', true);
+  assert.equal(st.S.entries.a.updated_at, ahead + 2);
+  store.wipeFoods();
+  assert.equal(st.S.foods.f.updated_at, ahead + 1);
+  clearTimeout(st.S.syncTimer);
+});
