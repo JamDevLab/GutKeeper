@@ -99,7 +99,7 @@ export async function askWhole({ title, text, label, max, value }) {
 }
 
 // ---- Aufrufe mit Fehlercodes ----
-async function call(method, path, body) {
+export async function call(method, path, body) {
   try {
     const r = await apiFetch(path, { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
     let json = {}; try { json = await r.clone().json(); } catch { /* keine JSON-Antwort (z. B. Datei) */ }
@@ -107,7 +107,7 @@ async function call(method, path, body) {
     return { status: r.status, json, r };
   } catch { return { status: 0, json: {} }; }
 }
-const errMsg = (res) => {
+export const errMsg = (res) => {
   if (res.status === 0) return t('Server nicht erreichbar.');
   const min = (S.config && S.config.minPassword) || 8;
   return ({
@@ -122,6 +122,7 @@ const errMsg = (res) => {
     format: t('Das ist kein gültiges GutKeeper-Backup.'),
     'no-data': t('Dieses Backup enthält keine Einträge für dieses Konto.'),
     password: t('Das Backup ist verschlüsselt und lässt sich ohne das richtige BACKUP_PASSWORD nicht zurückspielen.'),
+    mode: t('Dieses Backup passt nicht zur jetzigen Verschlüsselung des Kontos: Es wurde vor dem Ein- oder Ausschalten angelegt.'),
     'no-lock': t('Der Server läuft ohne Anmeldung (NO_AUTH). Es gibt keine Sitzungen und kein Passwort.'),
     'no-full-access': t('Der Vollzugriff ist auf diesem Server abgeschaltet.'),
   })[res.json && res.json.error] || (res.status === 429 ? t('Zu viele Versuche. Bitte {s} Sekunden warten.', { s: (res.json && res.json.retry) || 60 }) : t('Das hat nicht geklappt.'));

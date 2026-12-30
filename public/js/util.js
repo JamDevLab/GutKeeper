@@ -28,6 +28,9 @@ export function playAnim(node, cls, ms = 700) {
 }
 const session = (() => { try { return JSON.parse(localStorage.getItem(BASE + 'session')); } catch { return null; } })();
 export const PREFIX = session && session.id ? `${BASE}u${session.id}.` : BASE;
+// Hat sich inzwischen in einem anderen Tab ein anderes Konto angemeldet (oder abgemeldet)? Das Anmelde-Cookie gilt für alle Tabs, S und LS
+// dieser Seite gehören aber noch zum alten Konto.
+export const sessionChanged = () => { const now = DEV.get('session', null); return !!(session && session.id) && (!now || now.id !== session.id); };
 // Die Gesundheitsdaten (DATA_KEYS) liegen im verschlüsselten Speicher (vault.js), alles andere im localStorage
 const DATA = new Set(DATA_KEYS);
 const store = (prefix, viaVault = false) => ({

@@ -391,6 +391,7 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+bk.removeLeftovers();
 bk.dailyBackup();
 setInterval(bk.dailyBackup, 600 * 1000).unref(); // prüft alle 10 Minuten, ob ein automatisches Backup fällig ist
 server.listen(cfg.PORT, '0.0.0.0', () => {

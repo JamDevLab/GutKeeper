@@ -9,7 +9,7 @@ import { renderData } from './data.js';
 import { btn, card } from './opt-ui.js';
 
 export async function wipeAll() {
-  S.foods = {}; S.foodSeq = 0; persistFoods(); // „Alle Daten“ umfasst auch Essen und Medikamente
+  S.foods = {}; S.foodSeq = 0; S.remote = {}; S.remoteMeta = {}; persistFoods(); // „Alle Daten“ umfasst auch Essen und Medikamente
   if (S.standalone) { S.entries = {}; persist(); S.dataMsg = t('Alle Daten wurden gelöscht.'); refreshViews(); renderData(); return; }
   S.entries = {}; S.seq = 0; LS.set('wipe', true); persist();
   S.dataMsg = t('Alle Daten wurden gelöscht.');

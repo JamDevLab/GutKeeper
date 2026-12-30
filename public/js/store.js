@@ -9,7 +9,7 @@ import { applyUrgeColor, refreshSoft, toast } from './ui.js';
 import { okId } from './importcheck.js';
 import { MED } from './constants.js';
 import { prefsIn, prefsOut } from './prefs.js';
-import { $, DEV, LS, uid, ymd } from './util.js';
+import { $, DEV, LS, PREFIX, uid, ymd } from './util.js';
 
 let storageWarned = false;
 vault.onError = () => warnFull(); // verschlüsselter Speicher konnte nicht schreiben
@@ -20,9 +20,15 @@ export const keepMonths = () => (S.keepOverride != null ? S.keepOverride : S.con
 // Ohne Server (eigenständige Version) oder im Offline-Modus: kein Abgleich, alles bleibt auf dem Gerät
 export const noServer = () => S.standalone || S.offline;
 export const cutoff = () => { if (noServer()) return null; const m = keepMonths(); if (!m) return null; const d = new Date(); d.setMonth(d.getMonth() - m); return ymd(d); };
+// Mehrere offene Tabs: Jeder speichert immer seinen ganzen Stand. Damit keiner die Einträge des anderen überschreibt, bekommen die anderen
+// Tabs (desselben Kontos, daher PREFIX im Namen) nach jedem Speichern den neuen Stand.
+const tabs = typeof BroadcastChannel === 'function' ? new BroadcastChannel('gutkeeper:' + PREFIX) : null;
+const shareTabs = () => { if (tabs) tabs.postMessage({ entries: S.entries, seq: S.seq, foods: S.foods, foodSeq: S.foodSeq, epoch: S.epoch }); };
+if (tabs) tabs.onmessage = (ev) => { Object.assign(S, ev.data); refreshSoft(); };
 export const persist = () => {
   const ok = LS.set('entries', S.entries) && LS.set('seq', S.seq);
   if (!ok) warnFull();
+  shareTabs();
   document.dispatchEvent(new Event('gutkeeper:data')); // quickadd.js: Statistik-Widget
 };
 export const activeEntries = () => Object.values(S.entries).filter((e) => !e.deleted);
@@ -69,7 +75,7 @@ export function setDeleted(id, flag) {
 }
 
 /* ---- Essen (optional): eigener Speicherbereich, gleicher Abgleich ---- */
-export const persistFoods = () => { if (!(LS.set('foods', S.foods) && LS.set('foodSeq', S.foodSeq))) warnFull(); };
+export const persistFoods = () => { if (!(LS.set('foods', S.foods) && LS.set('foodSeq', S.foodSeq))) warnFull(); shareTabs(); };
 export const isMed = (f) => f.meal === MED;
 export const activeFoods = () => Object.values(S.foods).filter((f) => !f.deleted && !isMed(f));
 export const activeMeds = () => Object.values(S.foods).filter((f) => !f.deleted && isMed(f));
@@ -149,6 +155,13 @@ export function paintDot(state) {
 }
 export function scheduleSync(delay = 500) { clearTimeout(S.syncTimer); S.syncTimer = setTimeout(sync, delay); }
 
+// Der Server ist leer bzw. hat einen neuen Stand: nur behalten, was er noch nicht hat, und den Rest neu laden
+function keepUnsent() {
+  const unsent = (rows) => Object.fromEntries(Object.entries(rows).filter(([, x]) => x._d));
+  S.entries = unsent(S.entries); S.foods = unsent(S.foods); S.seq = 0; S.foodSeq = 0; S.remote = {}; S.remoteMeta = {};
+  persist(); persistFoods();
+}
+
 export async function sync() {
   if (S.syncing && !noServer()) { S.syncAgain = true; return; } // läuft schon: danach noch einmal abgleichen, sonst geht der Anstoß verloren
   if (noServer() || S.locked || S.needKey || S.busyE2ee) return; // ohne Schlüssel (Ende-zu-Ende) oder mitten in der Umstellung nicht abgleichen
@@ -163,15 +176,17 @@ export async function sync() {
   const withFood = intakeOn() && !S.noFoodSync; // Essen und Medikamente nur abgleichen, wenn eines davon eingeschaltet ist
   const foodSent = withFood ? Object.values(S.foods).filter((f) => f._d).slice(0, 1000).map(({ _d, ...f }) => f) : [];
   const ctrl = new AbortController();
-  const to = setTimeout(() => ctrl.abort(), 8000);
+  const big = !S.seq || sent.length + foodSent.length > 200; // erster Abgleich oder viele Einträge: 8 Sekunden reichen bei langsamer Verbindung nie, der Abgleich käme nicht voran
+  const to = setTimeout(() => ctrl.abort(), big ? 60000 : 8000);
   const post = (url, body) => apiFetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}), signal: ctrl.signal });
   try {
     if (LS.get('wipe', false)) { // ausstehendes „Alle Daten löschen“ zuerst auf dem Server ausführen
       const w = await post('/api/wipe');
       if (w.status === 401) { handleUnauthorized(); return; }
       if (!w.ok) throw new Error('HTTP ' + w.status);
-      S.epoch = (await w.json()).epoch; S.seq = 0;
-      LS.set('epoch', S.epoch); LS.set('wipe', false); persist();
+      S.epoch = (await w.json()).epoch;
+      LS.set('epoch', S.epoch); LS.set('wipe', false);
+      keepUnsent(); // ein beim Löschen noch laufender Abgleich kann alte Einträge zurückgebracht haben
     }
     const e2 = !!S.dataKey, cut = cutoff();
     const r = await post('/api/sync', { since: S.seq, epoch: S.epoch, e2ee: e2, minDate: cut ? (e2 ? monthFloor(cut) : cut) : null, changes: e2 ? await encodeRows('e', sent) : sent, prefs: await prefsOut(),
@@ -184,11 +199,10 @@ export async function sync() {
     if (data.mode) { await onModeMismatch(data); S.online = true; return; } // Konto und Gerät sind nicht im selben Verschlüsselungs-Modus
     if (data.reset) { // Daten wurden auf einem anderen Gerät gelöscht
       // Auf einem anderen Gerät wurde alles gelöscht. Noch nicht gesendete Einträge dieses Geräts bleiben erhalten und werden mit dem neuen Stand gesendet.
-      const keepE = Object.fromEntries(Object.entries(S.entries).filter(([, x]) => x._d));
-      const keepF = Object.fromEntries(Object.entries(S.foods).filter(([, x]) => x._d));
-      const kept = [...Object.values(keepE), ...Object.values(keepF)].filter((x) => !x.deleted).length;
+      S.epoch = data.epoch; LS.set('epoch', S.epoch); keepUnsent();
+      const kept = [...Object.values(S.entries), ...Object.values(S.foods)].filter((x) => !x.deleted).length;
       if (kept) toast(t('{n} nicht gesendete Einträge bleiben erhalten und werden gesendet.', { n: kept }));
-      S.entries = keepE; S.seq = 0; S.foods = keepF; S.foodSeq = 0; S.epoch = data.epoch; LS.set('epoch', S.epoch); persist(); persistFoods(); S.online = true;
+      S.online = true;
       refreshSoft(); scheduleSync(100); return;
     }
     let failed = 0;

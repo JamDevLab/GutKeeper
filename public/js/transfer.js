@@ -147,11 +147,11 @@ export function parseColor(v) {
 export const bool = (v) => { const t = String(v == null ? '' : v).trim(); return /^(ja|j|yes|true|x)$/i.test(t) || Number(t) > 0 ? 1 : 0; };
 export function normDate(v) {
   v = String(v || '').trim();
-  let m = v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-  if (m) return `${m[1]}-${pad(m[2])}-${pad(m[3])}`;
-  m = v.match(/^(\d{1,2})\.(\d{1,2})\.(\d{2,4})/);
-  if (m) return `${m[3].length === 2 ? '20' + m[3] : m[3]}-${pad(m[2])}-${pad(m[1])}`;
-  return null;
+  let m = v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/), p = m && [m[1], m[2], m[3]];
+  if (!p) { m = v.match(/^(\d{1,2})\.(\d{1,2})\.(\d{2,4})/); p = m && [m[3].length === 2 ? '20' + m[3] : m[3], m[2], m[1]]; }
+  if (!p) return null;
+  const [y, mo, d] = p.map(Number), x = new Date(y, mo - 1, d); // den 30.2. macht Date zum 2.3.: dann gibt es den Tag nicht
+  return y > 999 && x.getFullYear() === y && x.getMonth() === mo - 1 && x.getDate() === d ? `${p[0]}-${pad(mo)}-${pad(d)}` : null;
 }
 export function normTime(v) {
   const m = String(v || '').trim().match(/^(\d{1,2})[:.](\d{2})/);

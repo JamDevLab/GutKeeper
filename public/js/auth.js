@@ -87,7 +87,10 @@ export async function refreshMe() {
   } catch { /* offline */ }
 }
 
+// Hinter dem Sperrfenster darf nichts erreichbar sein: „inert“ nimmt die App samt offener Fenster aus Tastatur (Tab) und Vorlesefunktion
+const shield = (on) => { for (const n of document.body.children) if (n.id !== 'lock') n.inert = on; };
 function hideOverlay() {
+  shield(false);
   overlay = ''; S.locked = false; S.sessionUnlocked = true;
   const ov = $('#lock'); ov.hidden = true; ov.replaceChildren();
 }
@@ -112,6 +115,7 @@ const textInput = (label, extra = {}) => el('input', { type: 'text', class: 'pin
 // Lokale App-Sperre dieses Geräts: PIN (nur Ziffern) oder Fingerabdruck/Gesicht, unabhängig vom Server
 export function showLock(msg = '') {
   overlay = 'lock'; S.locked = true; S.sessionUnlocked = false;
+  shield(true);
   const ov = $('#lock'); ov.hidden = false; ov.replaceChildren();
   const input = el('input', { type: 'password', class: 'pin', 'aria-label': t('PIN'), maxlength: 12, inputmode: 'numeric', pattern: '[0-9]*', autocomplete: 'off' });
   input.addEventListener('input', () => { input.value = input.value.replace(/\D/g, ''); }); // nur Ziffern
@@ -151,6 +155,7 @@ export function showLock(msg = '') {
 // Anmeldung am Server: Passwort, bei Mehrbenutzer zusätzlich der Benutzername
 export function showLogin(msg = '', forgot = false) {
   overlay = 'login'; S.locked = true; S.sessionUnlocked = false;
+  shield(true);
   const ov = $('#lock'); ov.hidden = false; ov.replaceChildren();
   const multi = isMulti();
   const input = el('input', { type: 'password', class: 'pin pw', 'aria-label': t('Passwort'), placeholder: multi ? t('Passwort') : undefined, maxlength: 128, autocomplete: 'current-password', autocapitalize: 'off', spellcheck: 'false' });
@@ -179,6 +184,7 @@ export function showLogin(msg = '', forgot = false) {
 // Passwort (Einzelnutzer) bzw. erstes Konto (Mehrbenutzer) festlegen, solange noch nichts eingerichtet ist
 export function showSetup(msg = '') {
   overlay = 'setup'; S.locked = true; S.sessionUnlocked = false;
+  shield(true);
   const ov = $('#lock'); ov.hidden = false; ov.replaceChildren();
   const multi = isMulti(), min = (S.config && S.config.minPassword) || 8;
   const secret = el('input', { type: 'password', class: 'pin pw', 'aria-label': t('Einmal-Code'), placeholder: t('Einmal-Code'), autocomplete: 'off', maxlength: 128 });

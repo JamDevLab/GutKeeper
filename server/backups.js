@@ -55,6 +55,13 @@ async function makeBackup(tag) {
   return name;
 }
 
+// Reste eines abgebrochenen Backups (Absturz, Stromausfall): Die Zwischendatei ist auch mit BACKUP_PASSWORD noch unverschlüsselt.
+// Nur beim Start des Servers aufrufen, nicht während ein Backup läuft.
+function removeLeftovers() {
+  try { for (const f of fs.readdirSync(BACKUP_DIR)) if (/^gutkeeper-[\w-]+\.db\.tmp$/.test(f)) fs.rmSync(fileOf(f), { force: true }); }
+  catch (err) { log.warn(`Hinweis: Ein Rest eines abgebrochenen Backups ließ sich nicht entfernen (${err.code}).`, `Note: could not remove what an interrupted backup left behind (${err.code}).`); }
+}
+
 let lastFail = null; // letzte gemeldete Ursache eines fehlgeschlagenen automatischen Backups
 async function dailyBackup() {
   try {
@@ -109,7 +116,7 @@ async function restoreFrom(file, uid) {
   // Backups gehören zu dem Modus, in dem sie entstanden sind: Klartext-Zeilen passen nicht in ein verschlüsseltes Konto und umgekehrt
   const wrongMode = () => { const u = U.byId(uid), want = !!(u && u.e2ee); return [...rows, ...(foodRows || [])].some((r) => !!r.blob !== want); };
   if (wrongMode()) return { error: 'mode' };
-  if (!rows.length) return { error: 'no-data' }; // nichts für dieses Konto im Backup: nicht versehentlich leeren
+  if (!rows.length && !(foodRows && foodRows.length)) return { error: 'no-data' }; // nichts für dieses Konto im Backup: nicht versehentlich leeren
   await makeBackup('vor-restore'); // Sicherungspunkt vom aktuellen Stand
   if (wrongMode()) return { error: 'mode' }; // während des Wartens umgestellt
   db.exec('BEGIN');
@@ -133,4 +140,4 @@ async function restoreFrom(file, uid) {
   } catch (err) { db.exec('ROLLBACK'); throw err; }
 }
 
-module.exports = { exists, listBackups, listWithCounts, makeBackup, dailyBackup, removeBackup, readBackup, restore, BACKUP_KEEP };
+module.exports = { exists, listBackups, listWithCounts, makeBackup, removeLeftovers, dailyBackup, removeBackup, readBackup, restore, BACKUP_KEEP };

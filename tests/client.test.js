@@ -344,7 +344,7 @@ test('Statistik-Widget: nur Anzahl, Bristol-Summe und Zeitpunkt, nichts Weiteres
 async function loadStore(st) {
   globalThis.__st = st;
   const head = `const S = __st.S, LS = { get: (k, d) => d, set: () => true }, DEV = LS, serverConn = () => __st.conn, uid = () => 'neu-00000001', t = (s) => s, MED = 9;
-const vault = {}, toast = () => {}, applyUrgeColor = () => {}, refreshSoft = () => {}, $ = () => null, document = { dispatchEvent: () => {} }, ymd = (d) => d.toISOString().slice(0, 10);\n`;
+const BroadcastChannel = null, PREFIX = 'gutkeeper.', vault = {}, toast = () => {}, applyUrgeColor = () => {}, refreshSoft = () => {}, $ = () => null, document = { dispatchEvent: () => {} }, ymd = (d) => d.toISOString().slice(0, 10);\n`;
   const code = src('store.js').split('\n').filter((l) => !l.startsWith('import ')).join('\n');
   return load(head + code + `\n// ${Math.random()}`);
 }
@@ -370,4 +370,40 @@ test('Änderungen sind immer neuer als der bisherige Stand, auch wenn die Uhr na
   store.wipeFoods();
   assert.equal(st.S.foods.f.updated_at, ahead + 1);
   clearTimeout(st.S.syncTimer);
+});
+
+test('Import: unmögliche Datumsangaben werden als ungültig gezählt, statt nie auf dem Server anzukommen', async () => {
+  const s = src('transfer.js'), a = s.indexOf('export function normDate'), z = s.indexOf('export function normTime');
+  const { normDate } = await load(`const pad = (n) => String(n).padStart(2, '0');\n` + s.slice(a, z));
+  for (const bad of ['2026-02-30', '2026-13-01', '31.04.2026', '1.1.202', '0.1.2026', '', null]) assert.equal(normDate(bad), null, String(bad));
+  assert.equal(normDate('29.2.2024'), '2024-02-29'); assert.equal(normDate('5.1.26'), '2026-01-05'); assert.equal(normDate('2026-1-5 08:00'), '2026-01-05');
+});
+
+test('Rückblick: nach der Umstellung auf Sommerzeit steht jeder Tag in seinem eigenen Balken', async () => {
+  const tz = process.env.TZ; process.env.TZ = 'Europe/Berlin';
+  try {
+    const u = src('util.js'), s = src('rewind.js'), a = s.indexOf('export function rewindStats');
+    const { rewindStats } = await load(`const pad = (n) => String(n).padStart(2, '0');\n` + u.slice(u.indexOf('export const ymd'), u.indexOf('export const todayStr')) + u.slice(u.indexOf('export const parseD'), u.indexOf('// Datumsformate')) + s.slice(a, s.indexOf('\n}\n', a) + 3));
+    const days = ['2026-03-27', '2026-03-28', '2026-03-29', '2026-03-30', '2026-03-31', '2026-04-01', '2026-04-02'];
+    assert.deepEqual(rewindStats(days.map((date) => ({ date, time: '08:00', consistency: 4 })), days[0], days[6]).bars, [1, 1, 1, 1, 1, 1, 1]);
+  } finally { if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz; }
+});
+
+test('Backup-Erinnerung: auch wenn nur Essen oder Medikamente erfasst sind', async () => {
+  globalThis.__b = { S: { standalone: true }, entries: [], foods: [], meds: [] };
+  const { backupDue } = await load(`const { S } = globalThis.__b, activeEntries = () => globalThis.__b.entries, activeFoods = () => globalThis.__b.foods, activeMeds = () => globalThis.__b.meds, DEV = { get: (k, d) => d }, LS = DEV;\n` + src('bkprefs.js').split('\n').filter((l) => !l.startsWith('import ')).join('\n'));
+  assert.equal(backupDue(), false);
+  globalThis.__b.meds = [{}];
+  assert.equal(backupDue(), true);
+  delete globalThis.__b;
+});
+
+test('Server-Backups: die Art stimmt auch bei verschlüsselten Dateien', async () => {
+  const line = src('opt-server.js').split('\n').find((l) => l.startsWith('export const bkKind'));
+  const { bkKind } = await load(`const t = (s) => s;\n` + line);
+  for (const ext of ['', '.enc.json']) {
+    assert.equal(bkKind('gutkeeper-2026-01-01_000000-auto.db' + ext), 'automatisch');
+    assert.equal(bkKind('gutkeeper-2026-01-01_000000-vor-restore.db' + ext), 'vor Wiederherstellung');
+    assert.equal(bkKind('gutkeeper-2026-01-01_000000-manuell.db' + ext), 'manuell');
+  }
 });

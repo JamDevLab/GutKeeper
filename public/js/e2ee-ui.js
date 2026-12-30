@@ -164,6 +164,17 @@ export function promptKeySheet() {
 }
 hooks.promptKey = promptKeySheet;
 
+/* ---- Server meldet „nicht verschlüsselt“, dieses Gerät hat aber noch den Schlüssel: erst nach Zustimmung lesbar weitermachen ---- */
+async function confirmPlainSheet() {
+  const v = await askSheet({ title: t('Verschlüsselung wurde ausgeschaltet'), danger: true, ok: t('Unverschlüsselt weiter'), cancelText: t('Nicht abgleichen'),
+    text: t('Laut Server ist die Ende-zu-Ende-Verschlüsselung für dieses Konto ausgeschaltet. Wenn du weitermachst, sendet auch dieses Gerät deine Einträge lesbar an den Server. Hast du sie nicht selbst auf einem anderen Gerät ausgeschaltet, gleiche nicht ab und prüfe zuerst den Server.') });
+  if (!v) return;
+  await vault.clearDataKey();
+  S.dataKey = null; S.needKey = false; S.plainAsked = false;
+  refreshViews(); renderData(); sync();
+}
+hooks.confirmPlain = confirmPlainSheet;
+
 // Hinweis im Hauptmenü der Optionen, solange dieses Gerät den Code noch braucht
 export function keyBanner() {
   if (!S.needKey || S.dataKey) return null;
@@ -178,6 +189,9 @@ export function encryptionCards() {
   const kids = [];
   if (!supported()) {
     kids.push(el('p', {}, t('Die Ende-zu-Ende-Verschlüsselung braucht HTTPS (oder localhost) und einen Browser mit verschlüsseltem Speicher. Im Moment ist das nicht gegeben, deshalb ist sie hier nicht verfügbar.')));
+  } else if (S.dataKey && S.e2eeServer === false) {
+    kids.push(el('p', {}, t('Laut Server ist die Verschlüsselung ausgeschaltet. Dieses Gerät gleicht nicht ab, bis du zustimmst.')),
+      el('div', { class: 'drow' }, btn(t('Entscheiden …'), confirmPlainSheet, 'primary')));
   } else if (S.dataKey) {
     kids.push(el('p', {}, t('Eingeschaltet. Deine Einträge und das Essen verlassen dieses Gerät nur verschlüsselt. Der Server sieht weiter, wann Einträge angelegt werden und wie viele es sind, aber nicht, was darin steht.')),
       el('p', { class: 'bk-2' }, t('Dieses Gerät ist freigeschaltet. Auf einem neuen Gerät brauchst du einmalig den Wiederherstellungscode.')),

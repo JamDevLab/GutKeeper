@@ -1,7 +1,7 @@
 // Verbindung zu einem Server: Die eigenständige Version (statischer Build bzw. Android-App) kann sich mit einem
 // GutKeeper-Server verbinden. Dann gehen alle Anfragen an dessen Adresse, die Anmeldung läuft per Token im Header
 // (Cookies einer fremden Herkunft zählen nicht). Der Server muss diese App-Herkunft in CORS_ORIGINS erlauben.
-import { DEV } from './util.js';
+import { DEV, sessionChanged } from './util.js';
 
 export const staticBuild = !!document.querySelector('meta[name="gutkeeper-standalone"]');
 // Version der eigenständigen App (APK/serverlose Web-App); null bei der vom Server ausgelieferten App
@@ -24,6 +24,7 @@ export function cleanServerUrl(input) {
 }
 
 export async function apiFetch(path, opts = {}) {
+  if (sessionChanged()) { location.reload(); throw new Error('session'); } // sonst gingen die Einträge dieses Kontos mit der Anmeldung des anderen an den Server
   const c = serverConn();
   if (!c) return fetch(path, opts);
   const headers = { ...(opts.headers || {}) };
