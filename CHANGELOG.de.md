@@ -2,7 +2,7 @@
 
 [English](CHANGELOG.md) · **Deutsch**
 
-## [Unreleased]
+## 1.3.1
 
 - **Reverse Proxy:** Mit `TRUST_PROXY=1` konnte ein Besucher vorgeben, im Heimnetz zu sein, wenn der Proxy seinen Header `X-Real-IP` durchließ, und so die Netzwerkprüfung und die Anmeldesperre umgehen. Jetzt zählt zuerst die Adresse, die der Proxy an `X-Forwarded-For` anhängt. Setzt dein Proxy nur `X-Real-IP`, muss er `X-Forwarded-For` entfernen oder überschreiben.
 - **Mit einem Server verbinden:** Einträge, die älter als der Speicherzeitraum des Geräts sind, konnten vor dem Hochladen gelöscht werden, etwa nach dem Trennen und erneuten Verbinden. Sie werden jetzt zuerst hochgeladen.

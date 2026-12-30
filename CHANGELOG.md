@@ -2,7 +2,7 @@
 
 **English** · [Deutsch](CHANGELOG.de.md)
 
-## [Unreleased]
+## 1.3.1
 
 - **Reverse proxy:** with `TRUST_PROXY=1`, a visitor could pretend to be on the home network if the proxy passed on their `X-Real-IP` header, and so get around the network check and the login lock. The address the proxy adds to `X-Forwarded-For` now comes first. If your proxy sets only `X-Real-IP`, make it remove or overwrite `X-Forwarded-For`.
 - **Connecting to a server:** entries older than the storage period of the device could be deleted before they were uploaded, for example after disconnecting and connecting again. They are now uploaded first.
