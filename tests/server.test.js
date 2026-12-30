@@ -301,6 +301,15 @@ test('Einzelnutzer: Einrichtung nur mit Einmal-Code, nur einmal, danach Anmeldun
   await s2.stop();
 });
 
+test('TRUST_PROXY: X-Forwarded-For vom Proxy zählt vor einem X-Real-IP des Besuchers', async () => {
+  const s = await start({ TRUST_PROXY: '1', ALLOW_ANY: '0' });
+  const get = async (headers) => (await fetch(s.base + '/', { headers })).status;
+  assert.equal(await get({ 'X-Real-IP': '192.168.1.5', 'X-Forwarded-For': '192.168.1.5, 203.0.113.7' }), 403);
+  assert.equal(await get({ 'X-Real-IP': '203.0.113.7' }), 403);
+  assert.equal(await get({ 'X-Forwarded-For': '192.168.1.5' }), 200);
+  await s.stop();
+});
+
 test('Einzelnutzer: Fehlversuche sperren global (auch bei wechselnden Adressen) und je Adresse', async () => {
   const s = await start({ AUTH: '1', TRUST_PROXY: '1' });
   const c = client(s.base);

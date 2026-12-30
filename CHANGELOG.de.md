@@ -4,6 +4,7 @@
 
 ## [Unreleased]
 
+- **Reverse Proxy:** Mit `TRUST_PROXY=1` konnte ein Besucher vorgeben, im Heimnetz zu sein, wenn der Proxy seinen Header `X-Real-IP` durchließ, und so die Netzwerkprüfung und die Anmeldesperre umgehen. Jetzt zählt zuerst die Adresse, die der Proxy an `X-Forwarded-For` anhängt. Setzt dein Proxy nur `X-Real-IP`, muss er `X-Forwarded-For` entfernen oder überschreiben.
 - **Mit einem Server verbinden:** Einträge, die älter als der Speicherzeitraum des Geräts sind, konnten vor dem Hochladen gelöscht werden, etwa nach dem Trennen und erneuten Verbinden. Sie werden jetzt zuerst hochgeladen.
 - **Nachgehende Uhr:** Eine Änderung auf einem Gerät, dessen Uhr hinter der eines anderen lag, konnte verloren gehen. Jetzt gilt immer die letzte Änderung.
 - **Ende-zu-Ende-Verschlüsselung ein- oder ausschalten:** Vorher gelöschte Einträge blieben auf anderen Geräten sichtbar. Die anderen Geräte laden jetzt alles neu.

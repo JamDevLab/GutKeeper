@@ -398,8 +398,8 @@ server.listen(cfg.PORT, '0.0.0.0', () => {
   if (cfg.NO_AUTH) log.warn('ACHTUNG: NO_AUTH=1 – der Server läuft ohne Anmeldung (nur für lokale Tests, nie im Betrieb).', 'WARNING: NO_AUTH=1: the server runs without sign-in (for local tests only, never in production).');
   if (cfg.NO_AUTH && !cfg.ALLOWED_HOSTS.length) log.warn('Hinweis: Ohne Anmeldung ist der Zugriff nur per IP-Adresse oder localhost möglich (Schutz vor DNS-Rebinding). Für einen Hostnamen setze ALLOWED_HOSTS, z. B. ALLOWED_HOSTS=gutkeeper.fritz.box.',
     'Note: Without sign-in, access is only possible via IP address or localhost (protection against DNS rebinding). To use a hostname, set ALLOWED_HOSTS, e.g. ALLOWED_HOSTS=gutkeeper.fritz.box.');
-  if (cfg.TRUST_PROXY && !cfg.TRUSTED_PROXY.length) log.warn('Hinweis: TRUST_PROXY=1 ohne TRUSTED_PROXY: Jedes Gerät im privaten Netz könnte X-Real-IP fälschen. Setze TRUSTED_PROXY auf die Adresse(n) deines Proxys, z. B. TRUSTED_PROXY=172.18.0.0/16.',
-    'Note: TRUST_PROXY=1 without TRUSTED_PROXY: any device on the private network could forge X-Real-IP. Set TRUSTED_PROXY to your proxy address(es), e.g. TRUSTED_PROXY=172.18.0.0/16.');
+  if (cfg.TRUST_PROXY && !cfg.TRUSTED_PROXY.length) log.warn('Hinweis: TRUST_PROXY=1 ohne TRUSTED_PROXY: Jedes Gerät im privaten Netz könnte die Client-IP fälschen. Setze TRUSTED_PROXY auf die Adresse(n) deines Proxys, z. B. TRUSTED_PROXY=172.18.0.0/16.',
+    'Note: TRUST_PROXY=1 without TRUSTED_PROXY: any device on the private network could forge the client IP. Set TRUSTED_PROXY to your proxy address(es), e.g. TRUSTED_PROXY=172.18.0.0/16.');
   if (auth.needsSetup()) auth.logSetup();
   log.info(
     `${cfg.APP_NAME} ${cfg.VERSION} läuft auf Port ${cfg.PORT} · Anmeldung: ${cfg.NO_AUTH ? 'aus (NO_AUTH)' : cfg.MULTIUSER ? 'Konten (Mehrbenutzer)' : 'Passwort'} · Icon: ${icons.name}${cfg.TRUST_PROXY ? ' · Proxy-IP aktiv' : ''}`,

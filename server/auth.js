@@ -57,7 +57,8 @@ function fromProxy(req) {
 function clientIp(req) {
   const remote = req.socket.remoteAddress;
   if (cfg.TRUST_PROXY && fromProxy(req)) {
-    const real = req.headers['x-real-ip'] || String(req.headers['x-forwarded-for'] || '').split(',').pop().trim();
+    // X-Forwarded-For zuerst: Den letzten Eintrag hängt der Proxy selbst an. Ein X-Real-IP des Besuchers lassen manche Proxys durch.
+    const real = String(req.headers['x-forwarded-for'] || '').split(',').pop().trim() || req.headers['x-real-ip'];
     if (real) return real;
   }
   return remote;

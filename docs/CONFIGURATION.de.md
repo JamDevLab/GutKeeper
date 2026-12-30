@@ -99,7 +99,7 @@ Alle Einstellungen laufen über Umgebungsvariablen (siehe [`.env.example`](../.e
 | `SESSION_SECRET` | *(leer)* | Optional: fester Schlüssel für die Anmelde-Cookies; sonst steckt er in `data/session.key` (nicht in den Backups). |
 | `NO_AUTH` | – | `1` = Server **ohne jede Anmeldung**, **nur für lokale Tests** (z. B. Entwicklung, automatische Tests). Nicht für den Betrieb; bei `MULTIUSER=1` wirkungslos. |
 | `ALLOW_ANY` | – | `1` = Beschränkung auf private Netze/VPN aus. **Nur für Tests und Entwicklung** (`npm run dev` setzt es). Nicht für den Betrieb. |
-| `TRUST_PROXY` | `0` | `1` hinter einem Reverse Proxy: echte Client-IP aus `X-Real-IP`, HTTPS aus `X-Forwarded-Proto`. |
+| `TRUST_PROXY` | `0` | `1` hinter einem Reverse Proxy: echte Client-IP aus dem letzten Eintrag von `X-Forwarded-For`, sonst aus `X-Real-IP`; HTTPS aus `X-Forwarded-Proto`. Der Proxy muss `X-Forwarded-For` selbst setzen oder entfernen, damit Besucher es nicht fälschen können. |
 | `TRUSTED_PROXY` | – | Mit `TRUST_PROXY=1`: IP-Adressen/Subnetze (IPv4/IPv6, kommagetrennt, z. B. `172.18.0.0/16,192.168.1.10`), deren Forwarded-Headern vertraut wird. Leer: jede private Adresse (unsicher, wenn andere Geräte im Netz sind). Empfohlen. |
 | `COOKIE_SECURE` | `auto` | Cookie-Flag `Secure`: `auto`, `1` oder `0`. |
 | `LOCAL_MONTHS` | `12` | Standard dafür, wie viele Monate ein Gerät speichert (`0` = alles). Jedes Gerät kann das unter *Optionen → Speicher und Server* ändern. |

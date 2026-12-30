@@ -21,7 +21,7 @@ const cfg = {
 
   // Netzwerk
   ALLOW_ANY: env.ALLOW_ANY === '1', // nur für Tests: Beschränkung auf private Netze aus
-  TRUST_PROXY: env.TRUST_PROXY === '1', // hinter einem Reverse Proxy: echte Client-IP aus X-Real-IP verwenden
+  TRUST_PROXY: env.TRUST_PROXY === '1', // hinter einem Reverse Proxy: echte Client-IP aus X-Forwarded-For oder X-Real-IP verwenden
   // Welche Proxys den Forwarded-Headern glauben dürfen: IP-Adressen und/oder Subnetze (CIDR, IPv4/IPv6), kommagetrennt, z. B. 172.18.0.0/16,192.168.1.10. Leer = jede private Adresse (wie bisher)
   TRUSTED_PROXY: String(env.TRUSTED_PROXY || '').split(',').map((a) => a.trim()).filter(Boolean),
   COOKIE_SECURE: ['0', '1'].includes(env.COOKIE_SECURE) ? env.COOKIE_SECURE : 'auto',

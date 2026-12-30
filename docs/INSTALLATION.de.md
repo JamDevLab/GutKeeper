@@ -23,7 +23,7 @@ Beim ersten Start steht im Server-Log ein **Einmal-Code** (`docker compose logs`
 
 Willst du den Server über einen Namen erreichen, geht das ohne Zusatz-Einstellung (Namen sind erlaubt). Mit `ALLOWED_HOSTS=gutkeeper.fritz.box,gutkeeper.example.org` in der `.env` werden dagegen nur diese Namen sowie IP-Adressen und `localhost` angenommen (Schutz vor DNS-Rebinding).
 
-Hinter einem Reverse Proxy setzt du `TRUST_PROXY=1` und zusätzlich `TRUSTED_PROXY` auf die Adresse(n) des Proxys (IP oder Subnetz, z. B. `TRUSTED_PROXY=172.18.0.0/16`). Nur von dort werden `X-Real-IP` und `X-Forwarded-Proto` geglaubt; ohne `TRUSTED_PROXY` gilt jede private Adresse als Proxy.
+Hinter einem Reverse Proxy setzt du `TRUST_PROXY=1` und zusätzlich `TRUSTED_PROXY` auf die Adresse(n) des Proxys (IP oder Subnetz, z. B. `TRUSTED_PROXY=172.18.0.0/16`). Nur von dort werden `X-Forwarded-For`, `X-Real-IP` und `X-Forwarded-Proto` geglaubt; ohne `TRUSTED_PROXY` gilt jede private Adresse als Proxy.
 
 ## Weg B: Web-App ohne Server
 
